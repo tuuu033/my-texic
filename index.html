@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>這裡能招車嗎</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@700;900&family=Press+Start+2P&display=swap">
+<style>
+/* Layout: 16-bit night street. HUD bar, pixel-canvas intro scene, then the START screen (big title, location form, street-view checklist), a result dialog, and a closing slogan. Single dark palette on purpose. */
+:root{
+  --pix:"DotGothic16","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --arc:"Press Start 2P","Courier New",monospace;
+
+  --ink:#0f0e1f; --bg:#141233; --panel:#1d1b4a; --panel2:#2a2870;
+  --line:#8f8bd6; --fg:#fff6e8; --muted:#b7b3e6;
+  --taxi:#ffd62e; --taxi-dk:#e8941a; --taxi-hi:#fff08a;
+  --red:#ff3b5c; --red-dim:#4a1830; --yel:#ffe94a; --yel-dim:#4a4520; --grn:#2cf26b; --grn-dim:#12482b;
+  --blue:#2f6df2; --cyan:#8fdcff;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--pix); font-size:17px; line-height:1.65;
+  padding-block:0 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:16px 16px;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px)}
+:focus-visible{outline:3px dashed var(--taxi);outline-offset:4px}
+.wrap{max-width:980px;margin-inline:auto}
+.arc{font-family:var(--arc);font-size:.7rem;letter-spacing:.06em;color:var(--muted);margin:0;line-height:1.8}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* pixel primitives */
+.pbox{position:relative;background:var(--panel);margin:4px;
+  box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line)}
+.pbtn{
+  font:400 1.1rem var(--pix);color:var(--ink);background:var(--taxi);border:0;margin:4px;padding:10px 16px;min-height:52px;
+  cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;position:relative;
+  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset -4px -4px 0 0 var(--taxi-dk),inset 4px 4px 0 0 var(--taxi-hi);
+}
+.pbtn:active{transform:translateY(3px)}
+.pbtn.alt{color:var(--fg);background:var(--panel2);
+  box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line),inset -4px -4px 0 0 #1a1850,inset 4px 4px 0 0 #4543a8}
+.pbtn.sm{min-height:44px;padding:6px 12px;font-size:1rem}
+.pbtn.big{font-size:1.35rem;min-height:64px;width:calc(100% - 8px)}
+.pbtn[aria-disabled="true"]{opacity:.4;pointer-events:none}
+
+/* pixel headings (canvas text) */
+.pxh{margin:0}
+.pxh canvas{display:block;margin:0 auto;image-rendering:pixelated}
+.pxh:not(.px-on) .sr{position:static;width:auto;height:auto;clip:auto;white-space:normal;font-size:2rem;font-weight:900;color:var(--taxi);text-align:center;display:block}
+
+/* HUD */
+.hud{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px}
+.hud b{font-weight:400;font-size:1.15rem;letter-spacing:.04em}
+.hud .arc{color:var(--taxi)}
+
+/* scene */
+.stagebox{margin:14px 4px 4px;max-width:830px;margin-inline:auto;overflow:hidden;background:var(--ink)}
+.stagebox canvas,.rscene canvas,.endhost canvas{display:block;margin:0 auto;image-rendering:pixelated}
+.popup{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(calc(100% - 20px),340px);z-index:3;animation:pop .35s steps(5)}
+.popup .pbox{margin:0;padding:12px 14px;text-align:center;background:var(--ink)}
+.popup p{margin:0;font-size:.95rem;color:var(--muted);line-height:1.5}
+.popup strong{display:block;font-size:1.25rem;font-weight:400;color:var(--yel)}
+
+/* start screen */
+.start{padding-top:38px;scroll-margin-top:8px}
+.start .arc.top{text-align:center;color:var(--taxi);animation:blink 1.1s steps(1) infinite}
+.start h1{margin:14px 0 8px}
+.lede{text-align:center;color:var(--muted);margin:0 auto 26px;max-width:26em}
+.form{padding:22px 18px 18px;max-width:900px;margin:4px auto}
+.formgrid{display:grid;gap:26px}
+.lab{display:block;font-size:1.1rem;margin:0 0 2px}
+.lane{position:relative;height:66px}
+.lane::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:4px;
+  background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 16px)}
+.lane small{position:absolute;left:0;bottom:12px;font-size:.88rem;color:var(--muted);transition:opacity .1s steps(2)}
+.lane.on small{opacity:0}
+#place{
+  display:block;width:calc(100% - 8px);margin:4px;min-height:58px;padding:12px 14px;border:0;border-radius:0;outline:none;
+  background:var(--ink);color:var(--fg);font:400 1.15rem var(--pix);caret-color:var(--taxi);
+  box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line);
+}
+#place::placeholder{color:#7f7bb8;opacity:1}
+#place:focus{box-shadow:0 -4px 0 0 var(--taxi),0 4px 0 0 var(--taxi),-4px 0 0 0 var(--taxi),4px 0 0 0 var(--taxi)}
+.shake{animation:shake .32s steps(4)}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px -4px 0}
+.status{margin:12px 0 0;min-height:4.4em;font-size:.98rem;color:var(--muted)}
+.status[data-tone="bad"]{color:var(--red)}
+.status[data-tone="ok"]{color:var(--grn)}
+.coord{font-family:var(--arc);font-size:.66rem;color:var(--cyan);display:block;line-height:2}
+
+/* traffic light icon */
+.tl{position:absolute;left:40px;bottom:8px;width:26px;height:56px;margin-left:-13px;pointer-events:none;
+  transform:scale(0);transform-origin:50% 100%;transition:transform .2s steps(4)}
+.tl.on{transform:scale(1)}
+.tl .box{position:absolute;left:0;right:0;top:0;bottom:8px;background:var(--ink);
+  box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line)}
+.tl .pole{position:absolute;left:11px;bottom:0;width:4px;height:8px;background:var(--line)}
+.tl i{position:absolute;left:7px;width:12px;height:10px;background:#2b2a55}
+.tl i.r{top:5px;background:var(--red-dim)} .tl i.y{top:19px;background:var(--yel-dim)} .tl i.g{top:33px;background:var(--grn-dim)}
+.tl.cycle i.r{animation:lr 2.4s steps(1) infinite}
+.tl.cycle i.y{animation:ly 2.4s steps(1) infinite}
+.tl.cycle i.g{animation:lg 2.4s steps(1) infinite}
+.tl.s-red i.r{background:var(--red);box-shadow:0 0 0 3px rgba(255,59,92,.35)}
+.tl.s-yel i.y{background:var(--yel);box-shadow:0 0 0 3px rgba(255,233,74,.35)}
+.tl.s-grn i.g{background:var(--grn);box-shadow:0 0 0 3px rgba(44,242,107,.35)}
+
+/* checklist */
+.stage2 .arc{color:var(--taxi);margin-bottom:6px}
+fieldset.grp{border:0;margin:0 0 14px;padding:0;min-width:0}
+fieldset.grp legend{padding:0;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:1.05rem}
+.tag{display:inline-block;padding:0 10px;font-size:.95rem;color:var(--ink)}
+.tag.bad{background:var(--red)} .tag.warn{background:var(--yel)} .tag.good{background:var(--grn)}
+.note{color:var(--muted);font-size:.9rem}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:8px 6px;min-height:46px;cursor:pointer}
+.chk:hover{background:rgba(255,255,255,.05)}
+.chk span{min-width:0}
+.chk input{
+  appearance:none;-webkit-appearance:none;position:relative;flex:none;width:24px;height:24px;margin:2px 4px 0 4px;cursor:pointer;
+  background:var(--ink);box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line);
+}
+.chk input::after{content:"";position:absolute;left:3px;top:12px;width:3px;height:3px;background:var(--ink);opacity:0}
+.chk input:checked::after{opacity:1;box-shadow:3px 3px 0 var(--ink),6px 0 0 var(--ink),9px -3px 0 var(--ink),12px -6px 0 var(--ink),15px -9px 0 var(--ink)}
+.chk input[data-g="bad"]:checked{background:var(--red)}
+.chk input[data-g="warn"]:checked{background:var(--yel)}
+.chk input[data-g="good"]:checked{background:var(--grn)}
+.flash{animation:flash .6s steps(2) 2}
+.submitrow{margin-top:22px;text-align:center}
+
+/* result dialog */
+.overlay{
+  position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(6,5,20,.82);overscroll-behavior:contain;
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+}
+.rbox{width:min(100%,440px);max-height:100%;overflow:auto;padding:14px 14px 16px;animation:pop .35s steps(5)}
+.rscene{background:var(--ink)}
+.rwait{text-align:center;padding:18px 0;color:var(--taxi);animation:blink .9s steps(1) infinite}
+.rres{display:none;text-align:center;padding-top:14px}
+.rbox.done .rres{display:block}
+.rbox.done .rwait{display:none}
+.rres p{margin:10px 0 0}
+.rplace{font-size:.95rem;color:var(--muted);word-break:break-all}
+.rlist{list-style:none;margin:12px 0 0;padding:0;text-align:left;display:grid;gap:6px;font-size:.98rem}
+.rlist li{padding-left:18px;position:relative}
+.rlist li::before{content:"";position:absolute;left:0;top:.62em;width:8px;height:8px;background:var(--taxi)}
+.rbtns{display:grid;gap:8px;margin-top:16px}
+
+/* ending */
+.ending{max-width:900px;margin:44px auto 4px;padding:26px 16px 20px;text-align:center}
+.ending .arc{color:var(--grn)}
+.ending .pxh{margin:14px 0}
+.endhost{margin:4px auto 10px;background:var(--ink);max-width:560px}
+.foot{max-width:44em;margin:22px auto 0;text-align:center;font-size:.88rem;color:var(--muted)}
+
+@keyframes blink{50%{opacity:0}}
+@keyframes pop{0%{transform:translateX(-50%) scale(.6)}100%{transform:translateX(-50%) scale(1)}}
+.rbox{animation-name:popc}
+@keyframes popc{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes flash{50%{background:rgba(255,59,92,.25)}}
+@keyframes lr{0%,39%{background:var(--red);box-shadow:0 0 0 3px rgba(255,59,92,.35)}40%,100%{background:var(--red-dim);box-shadow:none}}
+@keyframes ly{0%,79%{background:var(--yel-dim);box-shadow:none}80%,100%{background:var(--yel);box-shadow:0 0 0 3px rgba(255,233,74,.35)}}
+@keyframes lg{0%,39%{background:var(--grn-dim);box-shadow:none}40%,79%{background:var(--grn);box-shadow:0 0 0 3px rgba(44,242,107,.35)}80%,100%{background:var(--grn-dim);box-shadow:none}}
+
+@media (min-width:900px){
+  .formgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px}
+  .form{padding:28px 28px 22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .start .arc.top,.rwait,.popup,.rbox,.shake,.flash{animation:none!important}
+  .tl{transition:none}
+  .tl.cycle i.r{animation:none;background:var(--red)}
+  .tl.cycle i.y,.tl.cycle i.g{animation:none}
+}
+</style>
+
+</head>
+<body>
+<main class="wrap">
+  <div class="hud">
+    <div><span class="arc">1UP</span> <b>這裡能招車嗎</b></div>
+    <button class="pbtn alt sm" id="skip" type="button">略過 ▶▶</button>
+  </div>
+
+  <section aria-label="開場動畫">
+    <div class="pbox stagebox" id="introHost" role="img" aria-label="像素動畫：夜晚的街邊，計程車從左邊開過來，乘客不停招手，車子沒有停就開走，最後跳出禁止臨時停車的標誌。">
+      <canvas id="introCanvas"></canvas>
+      <div class="popup" id="introPop" hidden>
+        <div class="pbox">
+          <strong>這裡禁止臨時停車</strong>
+          <p>司機不能停，乘客只能乾等。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="start" id="start" aria-labelledby="h1">
+    <p class="arc top">PRESS START</p>
+    <h1 class="pxh" id="h1" data-px="輸入你想要|上車的地方" data-size="16" data-color="#ffd62e"><span class="sr">輸入你想要上車的地方</span></h1>
+    <p class="lede">輸入上車位置，用街景檢查路邊，再送出看看計程車會不會停。</p>
+
+    <form class="pbox form" id="form" novalidate>
+      <div class="formgrid">
+        <div>
+          <p class="arc" style="color:var(--taxi)">STAGE 1</p>
+          <div class="inwrap" id="inwrap">
+            <label class="lab" for="place">上車地點</label>
+            <div class="lane" id="lane" aria-hidden="true">
+              <small>▼ 手指放上來</small>
+              <div class="tl cycle" id="tl"><div class="box"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="pole"></div></div>
+            </div>
+            <input id="place" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="地名、地址或座標">
+          </div>
+          <div class="btns">
+            <button class="pbtn alt sm" id="locate" type="button">定位</button>
+            <a class="pbtn alt sm" id="mapLink" target="_blank" rel="noopener noreferrer" aria-disabled="true">地圖</a>
+            <a class="pbtn alt sm" id="svLink" target="_blank" rel="noopener noreferrer" aria-disabled="true">街景</a>
+          </div>
+          <p class="status" id="status" aria-live="polite" data-tone="">先輸入地點，按「定位」估算座標，再開街景確認。</p>
+        </div>
+
+        <div class="stage2" id="stage2">
+          <p class="arc">STAGE 2</p>
+          <fieldset class="grp">
+            <legend><span class="tag bad">不能等</span><span class="note">勾到一項就換地方</span></legend>
+            <label class="chk"><input type="checkbox" data-g="bad"><span>路邊有紅線，或有「禁止臨時停車」標誌</span></label>
+            <label class="chk"><input type="checkbox" data-g="bad"><span>公車站牌、公車停靠區</span></label>
+            <label class="chk"><input type="checkbox" data-g="bad"><span>斑馬線、路口轉角就在旁邊</span></label>
+            <label class="chk"><input type="checkbox" data-g="bad"><span>消防栓，或車道出入口（車庫、停車場）</span></label>
+          </fieldset>
+          <fieldset class="grp">
+            <legend><span class="tag warn">要小心</span><span class="note">可以等，動作要快</span></legend>
+            <label class="chk"><input type="checkbox" data-g="warn"><span>路邊是黃線，只能短暫上下客</span></label>
+            <label class="chk"><input type="checkbox" data-g="warn"><span>車道窄，後方車流快、機車多</span></label>
+            <label class="chk"><input type="checkbox" data-g="warn"><span>前方有彎道或坡，司機看不到乘客</span></label>
+          </fieldset>
+          <fieldset class="grp">
+            <legend><span class="tag good">加分</span><span class="note">看到越多越好</span></legend>
+            <label class="chk"><input type="checkbox" data-g="good"><span>路邊是白線或沒有劃線，前後視線開闊</span></label>
+            <label class="chk"><input type="checkbox" data-g="good"><span>附近有明顯地標，好跟司機說位置</span></label>
+            <label class="chk"><input type="checkbox" data-g="good"><span>有人行道可以站，不必站在車道旁</span></label>
+          </fieldset>
+          <button class="pbtn alt sm" id="clear" type="button">清除勾選</button>
+        </div>
+      </div>
+      <div class="submitrow">
+        <button class="pbtn big" id="submit" type="submit">送出 ▶ 開始招手</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="pbox ending" id="ending" aria-labelledby="slogan">
+    <p class="arc">STAGE CLEAR</p>
+    <h2 class="pxh" id="slogan" data-px="安全搭車|你我不受罰" data-size="16" data-color="#2cf26b"><span class="sr">安全搭車 你我不受罰</span></h2>
+    <div class="endhost" id="endHost" aria-hidden="true"><canvas id="endCanvas"></canvas></div>
+    <p class="arc">SAFE RIDE / NO TICKET</p>
+  </section>
+
+  <p class="foot">標誌與標線以現場為準。AI 定位只是估算，請在街景確認位置。這個頁面是叫車前的參考，不是法規說明。</p>
+</main>
+
+<div class="overlay" id="result" hidden>
+  <div class="pbox rbox" id="rbox" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <div class="rscene" id="rHost"><canvas id="rCanvas"></canvas></div>
+    <p class="arc rwait">WAITING...</p>
+    <div class="rres" aria-live="polite">
+      <h2 class="pxh" id="rTitle" data-px="" data-size="16" data-color="#ffd62e"><span class="sr"></span></h2>
+      <p class="rplace" id="rPlace"></p>
+      <p id="rText"></p>
+      <ul class="rlist" id="rList"></ul>
+    </div>
+    <div class="rbtns">
+      <button class="pbtn" id="rPrimary" type="button">關閉</button>
+      <button class="pbtn alt sm" id="rSecondary" type="button">關閉</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ================= pixel text (canvas) ================= */
+  const hex = h => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+  const pxEls = Array.from(document.querySelectorAll('.pxh'));
+  const lastW = new WeakMap();
+
+  function renderPx(el) {
+    const text = el.dataset.px || '';
+    if (!text) return;
+    const avail = Math.floor(el.clientWidth);
+    if (avail < 60) return;
+    const size = +(el.dataset.size || 16);
+    const fg = hex(el.dataset.color || '#fff6e8'), sh = hex('#0f0e1f');
+    const lines = text.split('|');
+    const font = '900 ' + size + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = font;
+    const w = Math.max.apply(null, lines.map(l => Math.ceil(m.measureText(l).width))) + 2;
+    let S = 6;
+    while (S > 1 && w * S > avail) S--;
+    const lh = Math.round(size * 1.2), h = lh * lines.length + 2;
+    const mask = document.createElement('canvas');
+    mask.width = w; mask.height = h;
+    const mc = mask.getContext('2d', { willReadFrequently: true });
+    mc.font = font; mc.textBaseline = 'top'; mc.fillStyle = '#000';
+    lines.forEach((l, i) => mc.fillText(l, 0, i * lh));
+    const src = mc.getImageData(0, 0, w, h).data;
+    let cv = el.querySelector('canvas');
+    if (!cv) { cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); el.appendChild(cv); }
+    cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d');
+    const out = cx.createImageData(w, h), o = out.data;
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 110;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (on(x, y)) { o[i] = fg[0]; o[i + 1] = fg[1]; o[i + 2] = fg[2]; o[i + 3] = 255; }
+        else if (on(x - 1, y - 1)) { o[i] = sh[0]; o[i + 1] = sh[1]; o[i + 2] = sh[2]; o[i + 3] = 255; }
+      }
+    }
+    cx.putImageData(out, 0, 0);
+    cv.style.width = (w * S) + 'px';
+    cv.style.height = (h * S) + 'px';
+    el.classList.add('px-on');
+    lastW.set(el, avail);
+  }
+  function setPx(el, text, color) {
+    el.dataset.px = text.split('').join('') ;
+    if (color) el.dataset.color = color;
+    el.querySelector('.sr').textContent = text.replace(/\|/g, '');
+    const t = text.replace(/\|/g, '');
+    const p = (document.fonts && document.fonts.load) ? document.fonts.load('900 16px "Noto Sans TC"', t).catch(() => {}) : Promise.resolve();
+    return p.then(() => renderPx(el));
+  }
+  const pxReady = pxEls.filter(e => e.dataset.px).map(e => (document.fonts && document.fonts.load)
+    ? document.fonts.load('900 16px "Noto Sans TC"', e.dataset.px.replace(/\|/g, '')).catch(() => {}) : Promise.resolve());
+  Promise.all(pxReady).then(() => pxEls.forEach(renderPx));
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(es => es.forEach(en => {
+      const el = en.target;
+      if (Math.floor(el.clientWidth) !== lastW.get(el)) renderPx(el);
+    }));
+    pxEls.forEach(e => ro.observe(e));
+  }
+
+  /* ================= pixel scene engine ================= */
+  const C = {
+    ink: '#0f0e1f', sky1: '#0d1033', sky2: '#161c52', sky3: '#222d7a', sky4: '#36449e',
+    bldA: '#1b2150', bldB: '#262b66', win: '#ffe94a', winDim: '#3d4290',
+    walk: '#4c4f8a', walkHi: '#6a6eb0', walkDk: '#41447a', curb: '#9aa0d8', curbDk: '#6f74b8',
+    road: '#262638', roadLt: '#30304a', dash: '#e8e8f4', red: '#ff3b5c',
+    taxi: '#ffd62e', taxiDk: '#e8941a', glass: '#8fdcff', skin: '#ffcba4', hair: '#3a2418',
+    shirt: '#ff77a8', pants: '#9a90d6', green: '#2cf26b', white: '#fff6e8', blue: '#2f6df2',
+    gray: '#8b90c0', moon: '#fff3b0', moonDk: '#e0d080', lampPole: '#6a6eb0'
+  };
+  const H = 88;
+  const SIGN = ['..RRRRR..', '.RBBBBBR.', 'RBRBBBRBR', 'RBBRBRBBR', 'RBBBRBBBR', 'RBBRBRBBR', 'RBRBBBRBR', '.RBBBBBR.', '..RRRRR..'];
+  const QMARK = ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..'];
+  const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function interp(keys, p) {
+    for (let i = 1; i < keys.length; i++) {
+      if (p <= keys[i][0]) { const a = keys[i - 1], b = keys[i]; return a[1] + (b[1] - a[1]) * ((p - a[0]) / (b[0] - a[0])); }
+    }
+    return keys[keys.length - 1][1];
+  }
+
+  function Scene(canvas, host) {
+    const ctx = canvas.getContext('2d');
+    let S = 3, W = 120, bld = [], stars = [], dots = [], puffs = [];
+    let st = null, raf = 0, lastPuff = 0, prevX = null, visible = true;
+    const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+    const glyph = (rows, x, y, map, s) => {
+      s = s || 1;
+      rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch !== '.') R(x + i * s, y + j * s, s, s, map[ch]); } });
+    };
+    const disc = (cx, cy, r, c) => { for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); R(cx - hw, cy + dy, hw * 2 + 1, 1, c); } };
+
+    function build() {
+      const r = rng(11);
+      bld = [];
+      for (let layer = 0; layer < 2; layer++) {
+        let x = -4;
+        while (x < W + 4) {
+          const w = 14 + Math.floor(r() * 14);
+          const h = (layer ? 14 : 22) + Math.floor(r() * (layer ? 12 : 14));
+          const wins = [];
+          for (let wx = x + 2; wx < x + w - 3; wx += 4) for (let wy = 52 - h + 3; wy < 48; wy += 5) wins.push([wx, wy, r() < 0.55]);
+          bld.push({ layer, x, w, h, wins });
+          x += w + (layer ? 1 : 0);
+        }
+      }
+      stars = [];
+      for (let i = 0; i < 28; i++) stars.push({ x: Math.floor(r() * W), y: Math.floor(r() * 30), p: r() * 6 });
+      dots = [];
+      for (let i = 0; i < 40; i++) dots.push({ x: Math.floor(r() * W), y: 69 + Math.floor(r() * 14) });
+    }
+
+    function fit() {
+      const cw = Math.floor(host.clientWidth);
+      if (cw < 40) return;
+      S = cw < 520 ? 3 : 4;
+      W = Math.max(96, Math.floor(cw / S));
+      canvas.width = W; canvas.height = H;
+      canvas.style.width = (W * S) + 'px';
+      canvas.style.height = (H * S) + 'px';
+      ctx.imageSmoothingEnabled = false;
+      build();
+      if (st && !raf) render(st.lastP || 0, performance.now());
+    }
+
+    function drawBg(now) {
+      R(0, 0, W, 12, C.sky1); R(0, 12, W, 12, C.sky2); R(0, 24, W, 12, C.sky3); R(0, 36, W, 16, C.sky4);
+      [[12, C.sky1, C.sky2], [24, C.sky2, C.sky3], [36, C.sky3, C.sky4]].forEach(b => {
+        for (let x = 0; x < W; x += 2) { R(x, b[0] - 1, 1, 1, b[2]); R(x + 1, b[0], 1, 1, b[1]); }
+      });
+      stars.forEach(s => { if (Math.sin(now / 420 + s.p) > -0.2) R(s.x, s.y, 1, 1, C.white); });
+      disc(W - 22, 12, 6, C.moon);
+      R(W - 24, 10, 2, 2, C.moonDk); R(W - 20, 14, 2, 1, C.moonDk);
+      bld.forEach(b => {
+        R(b.x, 52 - b.h, b.w, b.h, b.layer ? C.bldB : C.bldA);
+        b.wins.forEach(w => R(w[0], w[1], 2, 3, w[2] ? C.win : C.winDim));
+      });
+      /* street lamp */
+      const lx = Math.round(W * 0.16);
+      R(lx, 36, 1, 16, C.lampPole); R(lx - 3, 35, 5, 2, C.lampPole);
+      ctx.globalAlpha = 0.16; disc(lx - 1, 38, 8, C.win); ctx.globalAlpha = 0.22; disc(lx - 1, 38, 5, C.win); ctx.globalAlpha = 1;
+      R(lx - 2, 37, 3, 1, C.win);
+      /* sidewalk, curb, road */
+      R(0, 52, W, 12, C.walk); R(0, 52, W, 1, C.walkHi);
+      for (let x = 6; x < W; x += 14) R(x, 53, 1, 11, C.walkDk);
+      R(0, 64, W, 2, C.curb); R(0, 65, W, 1, C.curbDk);
+      R(0, 66, W, 22, C.road);
+      dots.forEach(d => R(d.x, d.y, 1, 1, C.roadLt));
+      for (let x = 2; x < W; x += 16) R(x, 86, 8, 1, C.dash);
+    }
+
+    function drawProps(zone, paxX, now) {
+      const px = W - 12;
+      if (zone === 'danger') {
+        R(paxX - 30, 66, W - (paxX - 30), 2, C.red);
+        R(px, 44, 1, 20, C.gray);
+        glyph(SIGN, px - 4, 36, { R: C.red, B: C.blue }, 1);
+      } else {
+        R(px, 36, 1, 28, C.gray);
+        R(px - 3, 24, 7, 15, C.ink); R(px - 3, 24, 7, 1, C.curb); R(px - 3, 38, 7, 1, C.curb); R(px - 3, 24, 1, 15, C.curb); R(px + 3, 24, 1, 15, C.curb);
+        R(px - 1, 26, 3, 3, '#4a1830'); R(px - 1, 30, 3, 3, '#4a4520'); R(px - 1, 34, 3, 3, C.green);
+        ctx.globalAlpha = 0.25; disc(px, 35, 5, C.green); ctx.globalAlpha = 1;
+      }
+    }
+
+    function drawPax(x, y, pose, now) {
+      const f = Math.floor(now / 140) % 2;
+      if (pose === 'wave' && f) y -= 1;
+      R(x + 1, y + 11, 2, 4, C.pants); R(x + 4, y + 11, 2, 4, C.pants);
+      R(x + 1, y + 15, 2, 1, C.ink); R(x + 4, y + 15, 2, 1, C.ink);
+      R(x, y + 5, 7, 6, C.shirt);
+      R(x + 1, y, 5, 5, C.skin); R(x + 1, y, 5, 2, C.hair);
+      R(x + 2, y + 3, 1, 1, C.ink); R(x + 4, y + 3, 1, 1, C.ink);
+      R(x - 1, y + 6, 1, 4, C.skin);
+      if (pose === 'wave') {
+        if (f) { R(x + 7, y + 3, 1, 3, C.skin); R(x + 8, y + 1, 1, 3, C.skin); }
+        else { R(x + 7, y, 1, 6, C.skin); }
+      } else { R(x + 7, y + 6, 1, 4, C.skin); }
+    }
+
+    function drawBubble(x, y, kind, now) {
+      y += Math.floor(now / 320) % 2;
+      R(x - 1, y, 13, 9, C.ink); R(x, y - 1, 11, 11, C.ink);
+      R(x, y, 11, 9, C.white);
+      R(x + 4, y + 9, 3, 1, C.white); R(x + 3, y + 9, 1, 1, C.ink); R(x + 7, y + 9, 1, 1, C.ink); R(x + 4, y + 10, 3, 1, C.ink);
+      if (kind === 'bang') { R(x + 4, y + 1, 3, 4, C.red); R(x + 4, y + 6, 3, 2, C.red); }
+      else if (kind === 'q') glyph(QMARK, x + 3, y + 1, { '#': C.blue }, 1);
+      else if (kind === 'heart') glyph(HEART, x + 2, y + 2, { '#': C.red }, 1);
+    }
+
+    function drawTaxi(tx, ty, o, now) {
+      tx = Math.round(tx); ty = Math.round(ty);
+      R(tx + 2, ty + 16, 30, 1, '#161625');
+      if (o.beam) { ctx.globalAlpha = 0.22; for (let r = 0; r < 7; r++) R(tx + 33, ty + 9 + r, 16 - r * 2, 1, C.win); ctx.globalAlpha = 1; }
+      /* roof lamp */
+      R(tx + 14, ty, 6, 3, C.ink); R(tx + 15, ty + 1, 4, 1, C.white);
+      /* cabin */
+      R(tx + 9, ty + 3, 16, 6, C.ink); R(tx + 10, ty + 4, 14, 4, C.taxi);
+      R(tx + 11, ty + 4, 5, 3, C.glass); R(tx + 18, ty + 4, 5, 3, C.glass);
+      if (o.rider) { R(tx + 19, ty + 5, 3, 2, C.skin); R(tx + 19, ty + 4, 3, 1, C.hair); }
+      /* body */
+      R(tx + 1, ty + 8, 32, 7, C.ink); R(tx + 2, ty + 9, 30, 5, C.taxi); R(tx + 2, ty + 13, 30, 1, C.taxiDk);
+      for (let i = 0; i < 28; i += 2) R(tx + 3 + i, ty + 10, 1, 1, C.ink);
+      R(tx + 31, ty + 10, 2, 2, C.white);
+      R(tx + 1, ty + 10, 1, 2, o.brake ? '#ff7a8c' : C.red);
+      if (o.brake) { ctx.globalAlpha = 0.5; R(tx - 2, ty + 9, 2, 4, C.red); ctx.globalAlpha = 1; }
+      /* wheels */
+      [6, 23].forEach(wx => {
+        R(tx + wx, ty + 12, 5, 1, C.ink); R(tx + wx - 1, ty + 13, 7, 2, C.ink); R(tx + wx, ty + 15, 5, 1, C.ink);
+        if (o.hub) R(tx + wx + 1, ty + 13, 3, 1, C.gray); else R(tx + wx + 2, ty + 13, 1, 2, C.gray);
+      });
+    }
+
+    function sparkle(x, y, now, ph) {
+      if (Math.sin(now / 160 + ph) > 0) { R(x, y - 1, 1, 3, C.taxi); R(x - 1, y, 3, 1, C.taxi); }
+      else R(x, y, 1, 1, C.white);
+    }
+
+    function render(p, now) {
+      st.lastP = p;
+      drawBg(now);
+      const paxX = Math.round(W * 0.55);
+      const zone = st.zone;
+      drawProps(zone, paxX, now);
+      let taxiX, brake = false, bubble = null, pax = { x: paxX, y: 48, pose: 'wave', vis: true }, rider = false;
+      if (st.kind === 'pass') {
+        taxiX = interp([[0, -38], [0.45, paxX - 64], [0.72, paxX - 4], [1, W + 40]], p);
+        if (p < 0.74) bubble = 'bang'; else { bubble = 'q'; pax.pose = 'down'; }
+      } else {
+        const stopX = paxX - 14;
+        if (p < 0.4) { const u = p / 0.4; taxiX = -38 + (stopX + 38) * (1 - Math.pow(1 - u, 3)); brake = u > 0.55; bubble = 'bang'; }
+        else if (p < 0.72) { taxiX = stopX; brake = p < 0.5; bubble = p < 0.52 ? 'heart' : null; if (p >= 0.52) pax.pose = 'down'; }
+        else { const v = (p - 0.72) / 0.28; taxiX = stopX + (W + 40 - stopX) * v * v; }
+        if (p >= 0.5 && p < 0.66) { const u = (p - 0.5) / 0.16; pax.x = paxX + (stopX + 17 - paxX) * u; pax.y = 48 + 14 * u; pax.pose = 'down'; }
+        else if (p >= 0.66) pax.vis = false;
+        rider = p >= 0.66;
+      }
+      const speed = prevX === null ? 0 : Math.abs(taxiX - prevX);
+      prevX = taxiX;
+      const moving = speed > 0.35;
+      if (moving && taxiX > -30 && taxiX < W && now - lastPuff > 110) { puffs.push({ x: taxiX + 1, y: 78, b: now }); lastPuff = now; }
+      if (pax.vis) drawPax(Math.round(pax.x), Math.round(pax.y), pax.pose, now);
+      if (bubble && pax.vis) drawBubble(paxX - 2, 34, bubble, now);
+      puffs = puffs.filter(q => now - q.b < 700);
+      puffs.forEach(q => { const a = now - q.b; ctx.globalAlpha = 1 - a / 700; R(q.x - a / 40, q.y - a / 90, a > 350 ? 3 : 2, a > 350 ? 3 : 2, '#b9b5e6'); });
+      ctx.globalAlpha = 1;
+      const ty = 68 - (moving && Math.floor(now / 110) % 2 ? 1 : 0);
+      drawTaxi(taxiX, ty, { brake, rider, hub: Math.floor(now / 70) % 2 === 0, beam: true }, now);
+      if (st.kind === 'stop' && p >= 0.66) {
+        sparkle(Math.round(paxX - 6), 56, now, 0); sparkle(Math.round(paxX + 12), 50, now, 2); sparkle(Math.round(paxX + 3), 44, now, 4);
+      }
+      if (st.endSign && p >= 1) {
+        const dt = now - (st.finT || now);
+        ctx.globalAlpha = 0.45; R(0, 0, W, H, '#000'); ctx.globalAlpha = 1;
+        const s = dt < 260 ? 2 : 3, w = 9 * s;
+        glyph(SIGN, Math.round(W / 2 - w / 2), 14 + Math.round(Math.sin(dt / 180) * 2), { R: C.red, B: C.blue }, s);
+      }
+    }
+
+    function frame(now) {
+      if (!st) return;
+      const p = Math.max(0, Math.min(1, (now - st.t0) / st.D));
+      if (visible || !st.loop) render(p, now);
+      if (p >= 1 && !st.fin) { st.fin = true; st.finT = now; if (st.onDone) st.onDone(); }
+      if (st.loop && st.fin && now - st.finT > st.hold) { st.t0 = now; st.fin = false; puffs = []; prevX = null; }
+      raf = requestAnimationFrame(frame);
+    }
+
+    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+
+    function play(kind, opts) {
+      stop();
+      st = Object.assign({ kind, zone: 'danger', D: kind === 'stop' ? 6400 : 5600, t0: performance.now(), fin: false, hold: 1200 }, opts || {});
+      puffs = []; prevX = null;
+      if (canvas.width < 40) fit();
+      if (reduced.matches) {
+        const now = performance.now();
+        render(kind === 'stop' ? 0.5 : 1, now);
+        st.fin = true; st.finT = now;
+        if (st.onDone) setTimeout(st.onDone, 0);
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function finishNow() { if (st && !st.fin) st.t0 = performance.now() - st.D - 1; }
+
+    if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(host);
+    if (window.IntersectionObserver) new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
+    fit();
+    return { play, stop, fit, finishNow };
+  }
+
+  /* ================= intro ================= */
+  const intro = Scene($('introCanvas'), $('introHost'));
+  const skipBtn = $('skip');
+  let introDone = false, skipped = false, introTimer = 0;
+  function goStart() { if (!reduced.matches) $('start').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function startIntro() {
+    clearTimeout(introTimer);
+    introDone = false; skipped = false;
+    $('introPop').hidden = true;
+    skipBtn.textContent = '略過 ▶▶';
+    intro.play('pass', {
+      zone: 'danger', endSign: true,
+      onDone: () => {
+        introDone = true;
+        skipBtn.textContent = '重播 ↺';
+        if (skipped) { goStart(); return; }
+        $('introPop').hidden = false;
+        introTimer = setTimeout(() => { $('introPop').hidden = true; goStart(); }, 2800);
+      }
+    });
+  }
+  skipBtn.addEventListener('click', () => {
+    if (!introDone) { skipped = true; intro.finishNow(); }
+    else { window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' }); startIntro(); }
+  });
+
+  /* ================= location input ================= */
+  const place = $('place'), tl = $('tl'), lane = $('lane'), wrap = $('inwrap');
+  const sv = $('svLink'), mp = $('mapLink'), statusEl = $('status'), locBtn = $('locate');
+  const boxes = Array.from(document.querySelectorAll('.chk input'));
+  const state = { ai: null, busy: false };
+
+  let hover = false, focused = false;
+  function tlShow() { const on = hover || focused; tl.classList.toggle('on', on); lane.classList.toggle('on', on); }
+  function track(e) {
+    const r = wrap.getBoundingClientRect();
+    tl.style.left = Math.max(22, Math.min(r.width - 22, e.clientX - r.left)) + 'px';
+    hover = true; tlShow();
+  }
+  ['pointerenter', 'pointermove', 'pointerdown'].forEach(n => wrap.addEventListener(n, track));
+  ['pointerleave', 'pointercancel'].forEach(n => wrap.addEventListener(n, () => { hover = false; tlShow(); }));
+  place.addEventListener('focus', () => { focused = true; tlShow(); });
+  place.addEventListener('blur', () => { focused = false; tlShow(); });
+
+  function counts() {
+    const c = { bad: 0, warn: 0, good: 0 };
+    boxes.forEach(b => { if (b.checked) c[b.dataset.g]++; });
+    return c;
+  }
+  function updateTL() {
+    const c = counts();
+    tl.classList.remove('cycle', 's-red', 's-yel', 's-grn');
+    if (c.bad) tl.classList.add('s-red');
+    else if (c.warn) tl.classList.add('s-yel');
+    else if (c.good) tl.classList.add('s-grn');
+    else tl.classList.add('cycle');
+  }
+  boxes.forEach(b => b.addEventListener('change', updateTL));
+  $('clear').addEventListener('click', () => { boxes.forEach(b => { b.checked = false; }); updateTL(); });
+
+  const GM = /^https:\/\/(?:(?:www\.)?google\.[a-z.]+\/maps|maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i;
+  const inRange = (a, b) => Math.abs(a) <= 90 && Math.abs(b) <= 180;
+  function parse(v) {
+    v = v.trim();
+    if (!v) return { k: 'empty' };
+    const m = v.match(/^(-?\d{1,2}(?:\.\d+)?)\s*(?:[,，]|\s)\s*(-?\d{1,3}(?:\.\d+)?)$/)
+      || v.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/)
+      || v.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/)
+      || v.match(/[?&](?:q|query|ll|center|viewpoint)=(-?\d{1,2}\.\d+)(?:,|%2C)(-?\d{1,3}\.\d+)/i);
+    if (m && inRange(+m[1], +m[2])) return { k: 'coord', lat: +m[1], lng: +m[2] };
+    if (GM.test(v)) return { k: 'gmurl', url: v };
+    return { k: 'text', q: v };
+  }
+  function curLoc() {
+    const v = place.value.trim(), r = parse(v);
+    if (r.k === 'coord') return { lat: r.lat, lng: r.lng, src: 'input' };
+    if (state.ai && state.ai.q === v) return state.ai;
+    return null;
+  }
+  function setLink(a, href) {
+    if (href) { a.href = href; a.removeAttribute('aria-disabled'); }
+    else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
+  }
+  function say(msg, tone, coord) {
+    statusEl.textContent = msg;
+    statusEl.dataset.tone = tone || '';
+    if (coord) {
+      const c = document.createElement('span');
+      c.className = 'coord';
+      c.textContent = 'LAT ' + coord.lat.toFixed(5) + '  LNG ' + coord.lng.toFixed(5);
+      statusEl.appendChild(c);
+    }
+  }
+  function refresh(updateText) {
+    const v = place.value.trim(), r = parse(v), loc = curLoc();
+    setLink(sv, loc ? 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + loc.lat + ',' + loc.lng : null);
+    if (r.k === 'gmurl') setLink(mp, r.url);
+    else if (loc) setLink(mp, 'https://www.google.com/maps/search/?api=1&query=' + loc.lat + ',' + loc.lng);
+    else if (v) setLink(mp, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v));
+    else setLink(mp, null);
+    if (!updateText) return;
+    if (r.k === 'coord') say('座標已讀取，可以開街景。', 'ok', r);
+    else if (r.k === 'gmurl') say('這個連結讀不到座標。先開地圖，在要等車的位置長按，複製座標貼回來。', '');
+    else if (r.k === 'text') say('按「定位」讓 AI 估算座標，或按「地圖」自己找位置。', '');
+    else say('先輸入地點，按「定位」估算座標，再開街景確認。', '');
+  }
+  place.addEventListener('input', () => refresh(true));
+
+  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+
+  async function getSample() {
+    try { return (window.claude && window.claude.use) ? await window.claude.use('sample') : null; }
+    catch (e) { return null; }
+  }
+  async function locate() {
+    if (state.busy) return;
+    const v = place.value.trim(), r = parse(v);
+    if (!v) { say('先輸入地點。', 'bad'); shake(place); place.focus(); return; }
+    if (r.k === 'coord') { refresh(true); return; }
+    state.busy = true; locBtn.setAttribute('aria-disabled', 'true');
+    say('定位中…', '');
+    const sample = await getSample();
+    if (!sample) {
+      try {
+        const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&q=' + encodeURIComponent(v));
+        const arr = await res.json();
+        const lat = arr[0] ? Number(arr[0].lat) : NaN, lng = arr[0] ? Number(arr[0].lon) : NaN;
+        if (!isFinite(lat) || !isFinite(lng)) say('找不到這個地點。換個寫法，或直接貼座標。', 'bad');
+        else if (place.value.trim() === v) {
+          state.ai = { q: v, lat, lng, name: String(arr[0].display_name || '').split(',')[0], src: 'osm' };
+          say('找到：' + (state.ai.name || v) + '。請開街景確認位置。', 'ok', state.ai);
+          refresh(false);
+        }
+      } catch (e) {
+        say('定位失敗。請貼上座標，或按「地圖」自己找位置。', 'bad');
+      }
+      state.busy = false; locBtn.removeAttribute('aria-disabled'); return;
+    }
+    const prompt = '你是地圖定位助手。使用者想在台灣叫計程車，地點描述如下：\n「' + v.slice(0, 120) + '」\n'
+      + '請估算這個地點的經緯度（WGS84）。只回傳一個 JSON 物件：{"found":true,"name":"簡短地名","lat":數字,"lng":數字,"confidence":"high|medium|low"}。'
+      + '無法判斷是哪裡時，found 設為 false。不要輸出其他文字。';
+    try {
+      const d = await sample.json(prompt, { modelTier: 'quick' });
+      const lat = Number(d && d.lat), lng = Number(d && d.lng);
+      if (!d || !d.found || !isFinite(lat) || !isFinite(lng) || !inRange(lat, lng)) {
+        say('找不到這個地點。換個寫法，或直接貼座標。', 'bad');
+      } else if (place.value.trim() === v) {
+        state.ai = { q: v, lat, lng, name: String(d.name || ''), src: 'ai' };
+        const conf = d.confidence === 'high' ? '高' : d.confidence === 'low' ? '低' : '中';
+        say('AI 估算：' + (state.ai.name || v) + '（可信度 ' + conf + '）。請開街景確認位置。', 'ok', state.ai);
+        refresh(false);
+      }
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared') say('未允許 AI 定位。請貼上座標，或按「地圖」自己找位置。', 'bad');
+      else if (code === 'rate_limited') say('現在問太多次了，稍後再按「定位」。', 'bad');
+      else if (code === 'cancelled') say('', '');
+      else say('定位失敗，請再按一次「定位」，或貼上座標。', 'bad');
+    }
+    state.busy = false; locBtn.removeAttribute('aria-disabled');
+  }
+  locBtn.addEventListener('click', locate);
+
+  /* ================= result dialog ================= */
+  const result = $('result'), rbox = $('rbox');
+  const rScene = Scene($('rCanvas'), $('rHost'));
+  let lastFocus = null, rHandlers = [null, null];
+
+  function openResult(kind, info) {
+    lastFocus = document.activeElement;
+    rbox.classList.remove('done');
+    result.hidden = false;
+    $('rPlace').textContent = '上車地點：' + info.place;
+    $('rList').textContent = '';
+    $('rText').textContent = '';
+    const prim = $('rPrimary'), sec = $('rSecondary');
+    if (kind === 'fail') {
+      prim.textContent = '換個地方再試'; sec.textContent = '關閉';
+      rHandlers = [() => { closeResult(false); boxes.forEach(b => { b.checked = false; }); updateTL(); place.select(); place.focus(); $('start').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth' }); }, () => closeResult(true)];
+    } else {
+      prim.textContent = '安全搭車，完成 ▶'; sec.textContent = '改地點';
+      rHandlers = [() => { closeResult(false); $('ending').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' }); }, () => { closeResult(false); place.select(); place.focus(); }];
+    }
+    rScene.fit();
+    rScene.play(kind === 'fail' ? 'pass' : 'stop', {
+      zone: kind === 'fail' ? 'danger' : 'safe', endSign: kind === 'fail',
+      onDone: () => reveal(kind, info)
+    });
+    prim.focus();
+  }
+  function reveal(kind, info) {
+    const list = $('rList');
+    const add = t => { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); };
+    if (kind === 'fail') {
+      setPx($('rTitle'), '車子開走了…', '#ff3b5c');
+      $('rText').textContent = '這裡司機不能停。你在街景看到：';
+      info.bad.forEach(add);
+      add('往前或往後換一段路邊，再看一次街景。');
+    } else {
+      setPx($('rTitle'), '上車成功！', '#2cf26b');
+      if (info.warn.length) {
+        $('rText').textContent = '可以上車，但要留意：';
+        info.warn.forEach(add);
+        add('先看後方來車，上下車動作要快。');
+      } else {
+        $('rText').textContent = '路邊看起來可以讓車短暫靠邊。先看後方來車，動作要快。';
+      }
+    }
+    rbox.classList.add('done');
+  }
+  function closeResult(restore) {
+    if (result.hidden) return;
+    result.hidden = true;
+    rScene.stop();
+    if (restore && lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  $('rPrimary').addEventListener('click', () => rHandlers[0] && rHandlers[0]());
+  $('rSecondary').addEventListener('click', () => rHandlers[1] && rHandlers[1]());
+  result.addEventListener('click', e => { if (e.target === result) closeResult(true); });
+  document.addEventListener('keydown', e => {
+    if (result.hidden) return;
+    if (e.key === 'Escape') { closeResult(true); return; }
+    if (e.key === 'Tab') {
+      const f = Array.from(result.querySelectorAll('button'));
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+
+  /* ================= submit ================= */
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = place.value.trim();
+    if (!v) { say('先輸入上車地點。', 'bad'); shake(place); place.focus(); return; }
+    const c = counts();
+    if (!c.bad && !c.warn && !c.good) {
+      say('還沒看街景。先按「街景」，看著路邊勾選右邊的項目，再送出。', 'bad');
+      const s2 = $('stage2'); s2.classList.remove('flash'); void s2.offsetWidth; s2.classList.add('flash');
+      s2.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+      return;
+    }
+    const labelsOf = g => boxes.filter(b => b.checked && b.dataset.g === g).map(b => b.parentElement.querySelector('span').textContent);
+    openResult(c.bad ? 'fail' : 'ok', { place: v, bad: labelsOf('bad'), warn: labelsOf('warn') });
+  });
+
+  /* ================= ending banner ================= */
+  const endScene = Scene($('endCanvas'), $('endHost'));
+  endScene.play('stop', { zone: 'safe', loop: true, hold: 900 });
+
+  refresh(false);
+  updateTL();
+  startIntro();
+})();
+</script>
+
+</body>
+</html>
