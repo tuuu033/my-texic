@@ -3,849 +3,1570 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="台灣街頭生存遊戲：用街景判斷這裡適不適合攔計程車。">
 <title>這裡能招車嗎</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@700;900&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@500;700;900&family=Press+Start+2P&display=swap">
 <style>
-/* Layout: 16-bit night street. HUD bar, pixel-canvas intro scene, then the START screen (big title, location form, street-view checklist), a result dialog, and a closing slogan. Single dark palette on purpose. */
+/* Layout: cream arcade cabinet page. HUD bar (mascot, sound, achievements, restart) on top, then one screen at a time: title, locate, observe, result. The slogan strip is always at the bottom. */
 :root{
+  --cream:#FFEEB3; --mint:#B4D7CD; --steel:#8EA8C3; --orange:#F47321;
+  --ink:#2A3340; --ink2:#4A586B; --paper:#FFF8DC; --stDk:#5C7A99; --mnDk:#7FB0A2;
+  --orDk:#B8500F; --orLt:#FFB27A;
+  --bad:#D13B2E; --warn:#E8B100; --good:#2E9D6B;
   --pix:"DotGothic16","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
   --arc:"Press Start 2P","Courier New",monospace;
-
-  --ink:#0f0e1f; --bg:#141233; --panel:#1d1b4a; --panel2:#2a2870;
-  --line:#8f8bd6; --fg:#fff6e8; --muted:#b7b3e6;
-  --taxi:#ffd62e; --taxi-dk:#e8941a; --taxi-hi:#fff08a;
-  --red:#ff3b5c; --red-dim:#4a1830; --yel:#ffe94a; --yel-dim:#4a4520; --grn:#2cf26b; --grn-dim:#12482b;
-  --blue:#2f6df2; --cyan:#8fdcff;
-  color-scheme:dark;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{
-  background:var(--bg); color:var(--fg); font-family:var(--pix); font-size:17px; line-height:1.65;
-  padding-block:0 48px;
-  padding-left:max(16px,env(safe-area-inset-left,0px));
+  margin:0;background:var(--cream);color:var(--ink);font-family:var(--pix);font-size:17px;line-height:1.65;
+  padding:0 max(16px,env(safe-area-inset-left,0px)) 56px max(16px,env(safe-area-inset-left,0px));
   padding-right:max(16px,env(safe-area-inset-right,0px));
-  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-image:linear-gradient(rgba(142,168,195,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(142,168,195,.22) 1px,transparent 1px);
   background-size:16px 16px;
 }
-body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;
-  background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px)}
-:focus-visible{outline:3px dashed var(--taxi);outline-offset:4px}
-.wrap{max-width:980px;margin-inline:auto}
-.arc{font-family:var(--arc);font-size:.7rem;letter-spacing:.06em;color:var(--muted);margin:0;line-height:1.8}
+:focus-visible{outline:3px dashed var(--orange);outline-offset:3px}
+.wrap{max-width:1000px;margin-inline:auto}
+.arc{font-family:var(--arc);font-size:.68rem;letter-spacing:.05em;line-height:1.9;margin:0;color:var(--stDk)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.muted{color:var(--ink2)}
 
 /* pixel primitives */
-.pbox{position:relative;background:var(--panel);margin:4px;
-  box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line)}
+.pbox{position:relative;background:var(--paper);margin:4px;
+  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),8px 12px 0 0 rgba(42,51,64,.18)}
+.pbox.mint{background:var(--mint)} .pbox.steel{background:var(--steel)}
 .pbtn{
-  font:400 1.1rem var(--pix);color:var(--ink);background:var(--taxi);border:0;margin:4px;padding:10px 16px;min-height:52px;
-  cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;position:relative;
-  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset -4px -4px 0 0 var(--taxi-dk),inset 4px 4px 0 0 var(--taxi-hi);
+  font:700 1.05rem var(--pix);color:var(--ink);background:var(--orange);border:0;margin:4px;padding:8px 16px;min-height:50px;
+  cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;
+  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset -4px -4px 0 0 var(--orDk),inset 4px 4px 0 0 var(--orLt);
 }
-.pbtn:active{transform:translateY(3px)}
-.pbtn.alt{color:var(--fg);background:var(--panel2);
-  box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line),inset -4px -4px 0 0 #1a1850,inset 4px 4px 0 0 #4543a8}
-.pbtn.sm{min-height:44px;padding:6px 12px;font-size:1rem}
-.pbtn.big{font-size:1.35rem;min-height:64px;width:calc(100% - 8px)}
+.pbtn:hover{filter:brightness(1.06)}
+.pbtn:active{transform:translateY(3px);box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset 4px 4px 0 0 var(--orDk)}
+.pbtn.alt{background:var(--mint);box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset -4px -4px 0 0 var(--mnDk),inset 4px 4px 0 0 #DDF1EA}
+.pbtn.alt:active{box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset 4px 4px 0 0 var(--mnDk)}
+.pbtn.plain{background:var(--paper);box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset -4px -4px 0 0 var(--cream)}
+.pbtn.sm{min-height:44px;padding:4px 12px;font-size:.98rem}
+.pbtn.big{font-size:1.3rem;min-height:62px;padding:10px 22px}
 .pbtn[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.pbtn[aria-pressed="true"]{background:var(--ink);color:var(--cream);box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink)}
 
-/* pixel headings (canvas text) */
+/* pixel canvas headings */
 .pxh{margin:0}
 .pxh canvas{display:block;margin:0 auto;image-rendering:pixelated}
-.pxh:not(.px-on) .sr{position:static;width:auto;height:auto;clip:auto;white-space:normal;font-size:2rem;font-weight:900;color:var(--taxi);text-align:center;display:block}
+.pxh:not(.px-on) .sr{position:static;width:auto;height:auto;clip:auto;white-space:normal;font-size:2rem;font-weight:900;color:var(--orange);text-align:center;display:block}
 
 /* HUD */
-.hud{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px}
-.hud b{font-weight:400;font-size:1.15rem;letter-spacing:.04em}
-.hud .arc{color:var(--taxi)}
+.hud{display:flex;align-items:center;gap:10px;padding-top:calc(14px + env(safe-area-inset-top,0px));flex-wrap:wrap}
+.hud .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 180px}
+.hud .brand b{font-size:1.1rem;line-height:1.2}
+.hud .brand .arc{color:var(--orange)}
+.hud .tools{display:flex;flex-wrap:wrap;gap:0}
+#mascot{image-rendering:pixelated;flex:none;background:var(--mint);box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink)}
+.chip{display:inline-block;padding:0 8px;background:var(--ink);color:var(--cream);font-size:.85rem}
 
-/* scene */
-.stagebox{margin:14px 4px 4px;max-width:830px;margin-inline:auto;overflow:hidden;background:var(--ink)}
-.stagebox canvas,.rscene canvas,.endhost canvas{display:block;margin:0 auto;image-rendering:pixelated}
+/* title */
+.stagebox{margin:16px 4px 4px;overflow:hidden;background:var(--ink)}
+.stagebox canvas,.canvasHost canvas{display:block;margin:0 auto;image-rendering:pixelated}
 .popup{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(calc(100% - 20px),340px);z-index:3;animation:pop .35s steps(5)}
-.popup .pbox{margin:0;padding:12px 14px;text-align:center;background:var(--ink)}
-.popup p{margin:0;font-size:.95rem;color:var(--muted);line-height:1.5}
-.popup strong{display:block;font-size:1.25rem;font-weight:400;color:var(--yel)}
+.popup .pbox{margin:0;padding:10px 14px;text-align:center;background:var(--paper)}
+.popup p{margin:0;font-size:.95rem;color:var(--ink2);line-height:1.5}
+.popup strong{display:block;font-size:1.2rem;color:var(--bad)}
+.menu{padding:26px 16px 22px;margin-top:30px}
+.menu .arc.top{text-align:center;color:var(--orange);animation:blink 1.1s steps(1) infinite}
+.menu h1{margin:12px 0 8px}
+.lede{text-align:center;color:var(--ink2);margin:0 auto 18px;max-width:28em}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -4px}
+.modes .pbtn{flex-direction:column;gap:0;padding:6px 6px;min-height:58px;line-height:1.3}
+.modes .pbtn small{font-size:.74rem;font-weight:400;opacity:.85}
+.modetip{text-align:center;margin:10px 0 16px;color:var(--ink2);font-size:.95rem;min-height:3.2em}
+.go{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:0 -4px}
+.go .pbtn{width:calc(100% - 8px)}
+.go .sub{display:block;font-size:.8rem;font-weight:400}
+.minirow{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-top:14px;font-size:.92rem;color:var(--ink2)}
 
-/* start screen */
-.start{padding-top:38px;scroll-margin-top:8px}
-.start .arc.top{text-align:center;color:var(--taxi);animation:blink 1.1s steps(1) infinite}
-.start h1{margin:14px 0 8px}
-.lede{text-align:center;color:var(--muted);margin:0 auto 26px;max-width:26em}
-.form{padding:22px 18px 18px;max-width:900px;margin:4px auto}
-.formgrid{display:grid;gap:26px}
-.lab{display:block;font-size:1.1rem;margin:0 0 2px}
-.lane{position:relative;height:66px}
-.lane::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:4px;
-  background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 16px)}
-.lane small{position:absolute;left:0;bottom:12px;font-size:.88rem;color:var(--muted);transition:opacity .1s steps(2)}
+/* screens */
+.screen{margin-top:22px;scroll-margin-top:6px}
+.screen>h2{margin:0 0 6px;font-size:1.35rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 6px;background:var(--orange);color:var(--ink);font:400 .8rem var(--arc);box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink)}
+.panel{padding:18px 16px 16px;min-width:0}
+.cols{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);margin-top:14px}
+.lab{display:block;font-size:1.1rem;font-weight:700;margin-bottom:2px}
+.lane{position:relative;height:64px}
+.lane::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:4px;background:repeating-linear-gradient(90deg,var(--steel) 0 8px,transparent 8px 16px)}
+.lane small{position:absolute;left:0;bottom:12px;font-size:.88rem;color:var(--ink2);transition:opacity .1s steps(2)}
 .lane.on small{opacity:0}
-#place{
-  display:block;width:calc(100% - 8px);margin:4px;min-height:58px;padding:12px 14px;border:0;border-radius:0;outline:none;
-  background:var(--ink);color:var(--fg);font:400 1.15rem var(--pix);caret-color:var(--taxi);
-  box-shadow:0 -4px 0 0 var(--line),0 4px 0 0 var(--line),-4px 0 0 0 var(--line),4px 0 0 0 var(--line);
+.inputwrap{position:relative}
+input[type=text]{
+  display:block;width:calc(100% - 8px);margin:4px;min-height:56px;padding:10px 14px;border:0;border-radius:0;outline:none;
+  background:#fff;color:var(--ink);font:500 1.1rem var(--pix);caret-color:var(--orange);
+  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink);
 }
-#place::placeholder{color:#7f7bb8;opacity:1}
-#place:focus{box-shadow:0 -4px 0 0 var(--taxi),0 4px 0 0 var(--taxi),-4px 0 0 0 var(--taxi),4px 0 0 0 var(--taxi)}
+input[type=text]::placeholder{color:#7d8aa0;opacity:1}
+input[type=text]:focus{box-shadow:0 -4px 0 0 var(--orange),0 4px 0 0 var(--orange),-4px 0 0 0 var(--orange),4px 0 0 0 var(--orange)}
 .shake{animation:shake .32s steps(4)}
-.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px -4px 0}
-.status{margin:12px 0 0;min-height:4.4em;font-size:.98rem;color:var(--muted)}
-.status[data-tone="bad"]{color:var(--red)}
-.status[data-tone="ok"]{color:var(--grn)}
-.coord{font-family:var(--arc);font-size:.66rem;color:var(--cyan);display:block;line-height:2}
+.btns{display:flex;flex-wrap:wrap;margin:8px -4px 0}
+.btns>*{flex:1 1 130px}
+.status{margin:10px 0 0;min-height:3em;font-size:.98rem;color:var(--ink2)}
+.status[data-tone="bad"]{color:var(--bad);font-weight:700}
+.status[data-tone="ok"]{color:#1f7a52;font-weight:700}
+.bar{height:18px;margin:10px 4px 4px;background:#fff;box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--orange) 0 8px,var(--orLt) 8px 10px)}
+.bar.run i{animation:load 1.6s steps(12) infinite}
+.addr{margin:12px 4px 0;padding:10px 12px;background:var(--mint);box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink)}
+.addr b{display:block;word-break:break-word}
+.addr .coord{font:400 .62rem var(--arc);color:var(--ink2);display:block;line-height:2}
+.nudge{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:6px -4px 0}
+.nudge .pbtn{min-height:44px;padding:2px}
 
-/* traffic light icon */
-.tl{position:absolute;left:40px;bottom:8px;width:26px;height:56px;margin-left:-13px;pointer-events:none;
-  transform:scale(0);transform-origin:50% 100%;transition:transform .2s steps(4)}
+/* traffic light */
+.tl{position:absolute;left:40px;bottom:6px;width:26px;height:56px;margin-left:-13px;pointer-events:none;transform:scale(0);transform-origin:50% 100%;transition:transform .2s steps(4);z-index:2}
 .tl.on{transform:scale(1)}
-.tl .box{position:absolute;left:0;right:0;top:0;bottom:8px;background:var(--ink);
-  box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line)}
-.tl .pole{position:absolute;left:11px;bottom:0;width:4px;height:8px;background:var(--line)}
-.tl i{position:absolute;left:7px;width:12px;height:10px;background:#2b2a55}
-.tl i.r{top:5px;background:var(--red-dim)} .tl i.y{top:19px;background:var(--yel-dim)} .tl i.g{top:33px;background:var(--grn-dim)}
+.tl .box{position:absolute;left:0;right:0;top:0;bottom:8px;background:var(--ink);box-shadow:0 -3px 0 0 var(--stDk),0 3px 0 0 var(--stDk),-3px 0 0 0 var(--stDk),3px 0 0 0 var(--stDk)}
+.tl .pole{position:absolute;left:11px;bottom:0;width:4px;height:8px;background:var(--ink)}
+.tl i{position:absolute;left:7px;width:12px;height:10px;background:#3b475a}
+.tl i.r{top:5px} .tl i.y{top:19px} .tl i.g{top:33px}
 .tl.cycle i.r{animation:lr 2.4s steps(1) infinite}
 .tl.cycle i.y{animation:ly 2.4s steps(1) infinite}
 .tl.cycle i.g{animation:lg 2.4s steps(1) infinite}
-.tl.s-red i.r{background:var(--red);box-shadow:0 0 0 3px rgba(255,59,92,.35)}
-.tl.s-yel i.y{background:var(--yel);box-shadow:0 0 0 3px rgba(255,233,74,.35)}
-.tl.s-grn i.g{background:var(--grn);box-shadow:0 0 0 3px rgba(44,242,107,.35)}
+.tl.s-red i.r{background:#ff5a4a;box-shadow:0 0 0 3px rgba(255,90,74,.4)}
+.tl.s-yel i.y{background:#ffd23a;box-shadow:0 0 0 3px rgba(255,210,58,.4)}
+.tl.s-grn i.g{background:#43e08c;box-shadow:0 0 0 3px rgba(67,224,140,.4)}
 
-/* checklist */
-.stage2 .arc{color:var(--taxi);margin-bottom:6px}
-fieldset.grp{border:0;margin:0 0 14px;padding:0;min-width:0}
-fieldset.grp legend{padding:0;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:1.05rem}
-.tag{display:inline-block;padding:0 10px;font-size:.95rem;color:var(--ink)}
-.tag.bad{background:var(--red)} .tag.warn{background:var(--yel)} .tag.good{background:var(--grn)}
-.note{color:var(--muted);font-size:.9rem}
-.chk{display:flex;gap:12px;align-items:flex-start;padding:8px 6px;min-height:46px;cursor:pointer}
-.chk:hover{background:rgba(255,255,255,.05)}
-.chk span{min-width:0}
-.chk input{
-  appearance:none;-webkit-appearance:none;position:relative;flex:none;width:24px;height:24px;margin:2px 4px 0 4px;cursor:pointer;
-  background:var(--ink);box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line);
-}
-.chk input::after{content:"";position:absolute;left:3px;top:12px;width:3px;height:3px;background:var(--ink);opacity:0}
-.chk input:checked::after{opacity:1;box-shadow:3px 3px 0 var(--ink),6px 0 0 var(--ink),9px -3px 0 var(--ink),12px -6px 0 var(--ink),15px -9px 0 var(--ink)}
-.chk input[data-g="bad"]:checked{background:var(--red)}
-.chk input[data-g="warn"]:checked{background:var(--yel)}
-.chk input[data-g="good"]:checked{background:var(--grn)}
-.flash{animation:flash .6s steps(2) 2}
-.submitrow{margin-top:22px;text-align:center}
+/* viewer */
+.tabs{display:flex;margin:0 -4px}
+.tabs .pbtn{flex:1;min-height:44px}
+.viewer{position:relative;margin:10px 4px 0;background:var(--ink);aspect-ratio:4/3;max-height:62vh;
+  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink)}
+.viewer iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#dfe6ea}
+.vmsg{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;padding:16px;background:var(--ink);color:var(--cream);z-index:2}
+.vmsg .bar{width:min(260px,70vw);margin-inline:auto}
+.vtag{position:absolute;left:8px;top:8px;z-index:3;font:400 .6rem var(--arc);padding:4px 8px;background:var(--orange);color:var(--ink)}
+.viewbtns{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin:12px -2px 0}
+.viewbtns .pbtn{min-height:42px;padding:2px 10px;font-size:.95rem}
+.viewbtns .lbl{font-size:.9rem;color:var(--ink2);margin-left:4px}
+.tip{margin:10px 4px 0;font-size:.92rem;color:var(--ink2)}
+.canvasHost{margin:10px 4px 0;background:var(--ink);overflow:hidden;box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink)}
+.scnname{margin:10px 4px 0;font-weight:700}
 
-/* result dialog */
-.overlay{
-  position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(6,5,20,.82);overscroll-behavior:contain;
-  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
-}
-.rbox{width:min(100%,440px);max-height:100%;overflow:auto;padding:14px 14px 16px;animation:pop .35s steps(5)}
-.rscene{background:var(--ink)}
-.rwait{text-align:center;padding:18px 0;color:var(--taxi);animation:blink .9s steps(1) infinite}
-.rres{display:none;text-align:center;padding-top:14px}
-.rbox.done .rres{display:block}
-.rbox.done .rwait{display:none}
-.rres p{margin:10px 0 0}
-.rplace{font-size:.95rem;color:var(--muted);word-break:break-all}
-.rlist{list-style:none;margin:12px 0 0;padding:0;text-align:left;display:grid;gap:6px;font-size:.98rem}
-.rlist li{padding-left:18px;position:relative}
-.rlist li::before{content:"";position:absolute;left:0;top:.62em;width:8px;height:8px;background:var(--taxi)}
-.rbtns{display:grid;gap:8px;margin-top:16px}
+/* questions */
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.qprog{font:400 .66rem var(--arc);color:var(--ink2)}
+fieldset.q{border:0;margin:0;padding:12px 0;min-width:0;border-bottom:2px dashed var(--steel)}
+fieldset.q:last-of-type{border-bottom:0}
+fieldset.q legend{padding:0;font-weight:700;display:flex;gap:8px;align-items:flex-start;line-height:1.45;float:left;width:100%;margin-bottom:8px}
+fieldset.q .opts{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.qn{flex:none;font:400 .6rem var(--arc);background:var(--ink);color:var(--cream);padding:3px 5px;margin-top:3px}
+.catchip{flex:none;font-size:.78rem;font-weight:400;padding:0 6px;margin-top:2px;color:var(--ink)}
+.cat-bad{background:#F6B3AB} .cat-warn{background:#FFE28A} .cat-good{background:#BFE8D2}
+.hint{display:block;clear:both;font-weight:400;color:var(--ink2);font-size:.88rem;margin:-2px 0 8px}
+.opts label{position:relative;display:block;cursor:pointer}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opts span{display:flex;align-items:center;justify-content:center;min-height:46px;padding:2px 4px;background:#fff;text-align:center;font-weight:700;
+  box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink);line-height:1.2}
+.opts input:checked+span{background:var(--orange)}
+.opts input[value="no"]:checked+span{background:var(--mint)}
+.opts input[value="unk"]:checked+span{background:var(--steel)}
+.opts input:focus-visible+span{outline:3px dashed var(--orange);outline-offset:3px}
+fieldset.q.missing{animation:flash .6s steps(2) 2}
+.qfoot{display:flex;flex-wrap:wrap;margin:10px -4px 0}
+.qfoot>*{flex:1 1 130px}
 
-/* ending */
-.ending{max-width:900px;margin:44px auto 4px;padding:26px 16px 20px;text-align:center}
-.ending .arc{color:var(--grn)}
-.ending .pxh{margin:14px 0}
-.endhost{margin:4px auto 10px;background:var(--ink);max-width:560px}
-.foot{max-width:44em;margin:22px auto 0;text-align:center;font-size:.88rem;color:var(--muted)}
+/* result */
+.resbox{padding:16px 14px 18px;text-align:center}
+.resbox .canvasHost{margin-bottom:12px}
+.endname{font:400 .78rem var(--arc);color:var(--orange);margin:12px 0 2px}
+.grade{display:flex;align-items:center;justify-content:center;gap:16px;margin:10px 0}
+.gl{font:400 3.4rem/1 var(--arc);color:var(--ink);background:var(--orange);width:92px;height:92px;display:grid;place-items:center;
+  box-shadow:0 -4px 0 0 var(--ink),0 4px 0 0 var(--ink),-4px 0 0 0 var(--ink),4px 0 0 0 var(--ink),inset -6px -6px 0 0 var(--orDk),inset 6px 6px 0 0 var(--orLt)}
+.gl.pop{animation:gpop .5s steps(5)}
+.gscore{text-align:left}
+.gscore b{display:block;font:400 1.6rem/1.3 var(--arc);color:var(--ink)}
+.gscore span{font-size:1.02rem}
+.idx{display:grid;gap:10px;margin:16px 4px 6px;text-align:left}
+.idx div.r{display:grid;grid-template-columns:5.2em 1fr 2.6em;align-items:center;gap:10px}
+.idx .bar{margin:0;height:16px}
+.idx .bar i{transition:none}
+.idx small{font:400 .66rem var(--arc);text-align:right}
+.warnb{margin:14px 4px 0;padding:10px 12px;background:#F6B3AB;text-align:left;font-weight:700;box-shadow:0 -3px 0 0 var(--bad),0 3px 0 0 var(--bad),-3px 0 0 0 var(--bad),3px 0 0 0 var(--bad)}
+.card{margin:14px 4px 0;padding:10px 12px;background:var(--cream);text-align:left;box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink)}
+.card h3{margin:0 0 4px;font-size:1.05rem}
+.card ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:.96rem}
+.card li{padding-left:16px;position:relative}
+.card li::before{content:"";position:absolute;left:0;top:.62em;width:8px;height:8px;background:var(--orange)}
+.card li.b::before{background:var(--bad)} .card li.w::before{background:var(--warn)} .card li.g::before{background:var(--good)} .card li.u::before{background:var(--steel)}
+.ev{margin:0 0 6px}
+.note{font-size:.86rem;color:var(--ink2);margin:10px 4px 0;text-align:left}
+.rbtns{display:flex;flex-wrap:wrap;margin:14px -4px 0}
+.rbtns>*{flex:1 1 150px}
+.toastc{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:70;display:grid;gap:10px;width:min(92vw,380px);pointer-events:none}
+.toast{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--ink);color:var(--cream);animation:slide .4s steps(6);
+  box-shadow:0 -3px 0 0 var(--orange),0 3px 0 0 var(--orange),-3px 0 0 0 var(--orange),3px 0 0 0 var(--orange)}
+.toast canvas{image-rendering:pixelated;flex:none}
+.toast .arc{color:var(--orange)} .toast b{display:block;line-height:1.3}
+.toast small{display:block;line-height:1.35;color:var(--mint)}
+
+/* overlay (achievements) */
+.overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(42,51,64,.72);
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.dlg{width:min(100%,560px);max-height:100%;overflow:auto;padding:18px 16px;animation:popc .3s steps(5)}
+.dlg h2{margin:0 0 4px;font-size:1.3rem}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0}
+.badge{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:10px 6px;background:var(--cream)}
+.badge canvas{image-rendering:pixelated}
+.badge.lock canvas{filter:grayscale(1) brightness(1.2);opacity:.5}
+.badge b{line-height:1.3;font-size:.98rem}
+.badge small{line-height:1.35;color:var(--ink2);font-size:.82rem}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.95rem;color:var(--ink2)}
+
+/* ending slogan */
+.ending{max-width:900px;margin:46px auto 4px;padding:24px 14px 18px;text-align:center;background:var(--mint)}
+.ending .arc{color:var(--ink2)}
+.ending .pxh{margin:12px 0}
+.endhost{margin:4px auto 10px;background:var(--ink);overflow:hidden}
+.foot{max-width:46em;margin:22px auto 0;text-align:center;font-size:.86rem;color:var(--ink2)}
 
 @keyframes blink{50%{opacity:0}}
 @keyframes pop{0%{transform:translateX(-50%) scale(.6)}100%{transform:translateX(-50%) scale(1)}}
-.rbox{animation-name:popc}
 @keyframes popc{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@keyframes gpop{0%{transform:scale(2.2)}100%{transform:scale(1)}}
+@keyframes slide{0%{transform:translateY(60px);opacity:0}100%{transform:translateY(0);opacity:1}}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-@keyframes flash{50%{background:rgba(255,59,92,.25)}}
-@keyframes lr{0%,39%{background:var(--red);box-shadow:0 0 0 3px rgba(255,59,92,.35)}40%,100%{background:var(--red-dim);box-shadow:none}}
-@keyframes ly{0%,79%{background:var(--yel-dim);box-shadow:none}80%,100%{background:var(--yel);box-shadow:0 0 0 3px rgba(255,233,74,.35)}}
-@keyframes lg{0%,39%{background:var(--grn-dim);box-shadow:none}40%,79%{background:var(--grn);box-shadow:0 0 0 3px rgba(44,242,107,.35)}80%,100%{background:var(--grn-dim);box-shadow:none}}
+@keyframes flash{50%{background:rgba(209,59,46,.18)}}
+@keyframes load{0%{width:0}100%{width:100%}}
+@keyframes lr{0%,39%{background:#ff5a4a;box-shadow:0 0 0 3px rgba(255,90,74,.4)}40%,100%{background:#3b475a;box-shadow:none}}
+@keyframes ly{0%,79%{background:#3b475a;box-shadow:none}80%,100%{background:#ffd23a;box-shadow:0 0 0 3px rgba(255,210,58,.4)}}
+@keyframes lg{0%,39%{background:#3b475a;box-shadow:none}40%,79%{background:#43e08c;box-shadow:0 0 0 3px rgba(67,224,140,.4)}80%,100%{background:#3b475a;box-shadow:none}}
 
-@media (min-width:900px){
-  .formgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px}
-  .form{padding:28px 28px 22px}
+@media (min-width:880px){
+  .cols.two{grid-template-columns:minmax(0,6fr) minmax(0,5fr);align-items:start;gap:26px}
+  .panel{padding:22px 24px 20px}
+  .menu{padding:30px 34px 26px}
 }
 @media (prefers-reduced-motion:reduce){
-  .start .arc.top,.rwait,.popup,.rbox,.shake,.flash{animation:none!important}
+  .menu .arc.top,.popup,.dlg,.toast,.shake,.gl.pop,fieldset.q.missing,.bar.run i{animation:none!important}
+  .bar.run i{width:60%}
   .tl{transition:none}
-  .tl.cycle i.r{animation:none;background:var(--red)}
+  .tl.cycle i.r{animation:none;background:#ff5a4a}
   .tl.cycle i.y,.tl.cycle i.g{animation:none}
 }
 </style>
-
 </head>
 <body>
-<main class="wrap">
-  <div class="hud">
-    <div><span class="arc">1UP</span> <b>這裡能招車嗎</b></div>
-    <button class="pbtn alt sm" id="skip" type="button">略過 ▶▶</button>
-  </div>
+<div class="wrap">
 
-  <section aria-label="開場動畫">
-    <div class="pbox stagebox" id="introHost" role="img" aria-label="像素動畫：夜晚的街邊，計程車從左邊開過來，乘客不停招手，車子沒有停就開走，最後跳出禁止臨時停車的標誌。">
-      <canvas id="introCanvas"></canvas>
-      <div class="popup" id="introPop" hidden>
-        <div class="pbox">
-          <strong>這裡禁止臨時停車</strong>
-          <p>司機不能停，乘客只能乾等。</p>
+<header class="hud">
+  <canvas id="mascot" width="48" height="42" role="img" aria-label="計程車吉祥物小橘"></canvas>
+  <div class="brand"><div><span class="arc">1UP</span><br><b>這裡能招車嗎？</b></div></div>
+  <div class="tools">
+    <button class="pbtn alt sm" id="btnSound" type="button" aria-pressed="false">音效：關</button>
+    <button class="pbtn alt sm" id="btnAch" type="button">成就</button>
+    <button class="pbtn alt sm" id="btnRestart" type="button">重來</button>
+  </div>
+</header>
+
+<!-- ============ TITLE ============ -->
+<section id="s-title" class="screen" aria-label="開始畫面">
+  <div class="pbox stagebox" id="introHost" role="img" aria-label="像素動畫：黃昏的街邊，計程車開過來，乘客不停招手，車子沒有停就開走，最後跳出禁止臨時停車的標誌。">
+    <canvas id="introCanvas"></canvas>
+    <div class="popup" id="introPop" hidden>
+      <div class="pbox"><strong>這裡禁止臨時停車</strong><p>司機不能停，乘客只能乾等。</p></div>
+    </div>
+  </div>
+  <div class="pbox menu">
+    <p class="arc top">PRESS START</p>
+    <h1 class="pxh" id="h1" data-px="輸入你想要|上車的地方" data-size="16" data-color="#F47321"><span class="sr">輸入你想要上車的地方</span></h1>
+    <p class="lede">台灣街頭生存遊戲。看街景、答問題，判斷這裡適不適合攔計程車。</p>
+    <p class="arc" style="text-align:center;margin-bottom:6px">SELECT MODE</p>
+    <div class="modes" role="group" aria-label="難度">
+      <button class="pbtn alt" type="button" data-mode="easy" aria-pressed="false">EASY<small>新手</small></button>
+      <button class="pbtn alt" type="button" data-mode="normal" aria-pressed="true">NORMAL<small>一般</small></button>
+      <button class="pbtn alt" type="button" data-mode="hard" aria-pressed="false">HARD<small>街頭生存</small></button>
+    </div>
+    <p class="modetip" id="modeTip"></p>
+    <div class="go">
+      <button class="pbtn big" id="goAddr" type="button">輸入地址開始<span class="sub">用地圖與街景判斷真實地點</span></button>
+      <button class="pbtn alt big" id="goRand" type="button">隨機巷弄<span class="sub">不用輸入地址，直接玩</span></button>
+      <button class="pbtn alt big" id="goDaily" type="button">每日挑戰<span class="sub" id="dailySub">每天一個新情境</span></button>
+      <button class="pbtn plain big" id="goResume" type="button" hidden>繼續上次<span class="sub" id="resumeSub"></span></button>
+    </div>
+    <div class="minirow"><span id="statLine"></span></div>
+  </div>
+</section>
+
+<!-- ============ LOCATE ============ -->
+<section id="s-locate" class="screen" hidden aria-labelledby="locH">
+  <h2 id="locH"><span class="step">STAGE 1</span>你在哪裡？</h2>
+  <div class="pbox panel">
+    <div class="inputwrap" id="inwrap">
+      <label class="lab" for="place">上車地點</label>
+      <div class="lane" id="lane" aria-hidden="true">
+        <small>▼ 手指放上來</small>
+        <div class="tl cycle" id="tl"><div class="box"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="pole"></div></div>
+      </div>
+      <input id="place" type="text" maxlength="140" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="地名、地址，或 25.0330,121.5654">
+    </div>
+    <div class="btns">
+      <button class="pbtn" id="btnFind" type="button">定位</button>
+      <button class="pbtn alt" id="btnGps" type="button">用我的位置</button>
+    </div>
+    <div class="bar" id="locBar" hidden><i></i></div>
+    <p class="status" id="locStatus" aria-live="polite" data-tone="">輸入地名或地址，按「定位」。也可以直接貼上座標。</p>
+    <div class="addr" id="addrCard" hidden>
+      <span class="arc">YOUR POSITION</span>
+      <b id="addrText"></b>
+      <span class="coord" id="addrCoord"></span>
+    </div>
+    <p class="note" id="nudgeNote" hidden>位置不對？按下面的按鈕微調（每次約 25 公尺），或直接修改上面的座標。</p>
+    <div class="nudge" id="nudge" hidden>
+      <button class="pbtn alt sm" type="button" data-d="n">北 ↑</button>
+      <button class="pbtn alt sm" type="button" data-d="s">南 ↓</button>
+      <button class="pbtn alt sm" type="button" data-d="w">西 ←</button>
+      <button class="pbtn alt sm" type="button" data-d="e">東 →</button>
+    </div>
+    <div class="btns" style="margin-top:14px">
+      <button class="pbtn plain" id="locBack" type="button">◀ 回標題</button>
+      <button class="pbtn big" id="locNext" type="button" aria-disabled="true">進入街頭偵探 ▶</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ OBSERVE ============ -->
+<section id="s-observe" class="screen" hidden aria-labelledby="obsH">
+  <h2 id="obsH"><span class="step">STAGE 2</span>街頭偵探<span class="chip" id="obsMode"></span></h2>
+  <div class="cols two">
+    <div class="pbox panel" id="viewPanel">
+      <div id="addrView">
+        <div class="tabs" role="tablist" aria-label="畫面">
+          <button class="pbtn alt" id="tabMap" type="button" role="tab" aria-pressed="false">地圖</button>
+          <button class="pbtn" id="tabSv" type="button" role="tab" aria-pressed="true">街景</button>
         </div>
+        <div class="viewer" id="viewer">
+          <span class="vtag" id="vtag">STREET VIEW</span>
+          <iframe id="frame" title="地圖或街景" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+          <div class="vmsg" id="vmsg"><span class="arc" style="color:var(--cream)">LOADING...</span><div class="bar run"><i></i></div></div>
+        </div>
+        <div class="viewbtns" id="headBtns">
+          <span class="lbl">視角</span>
+          <button class="pbtn alt" type="button" data-h="0">北</button>
+          <button class="pbtn alt" type="button" data-h="90">東</button>
+          <button class="pbtn alt" type="button" data-h="180">南</button>
+          <button class="pbtn alt" type="button" data-h="270">西</button>
+        </div>
+        <div class="viewbtns">
+          <button class="pbtn alt" id="btnOsm" type="button">改用 OpenStreetMap</button>
+          <a class="pbtn plain" id="btnNew" target="_blank" rel="noopener noreferrer">新分頁開啟街景</a>
+        </div>
+        <p class="tip" id="svTip">街景操作：拖曳畫面轉向，點地面的箭頭前進或後退，雙指或滾輪縮放。換個視角，看看路邊兩側。</p>
+        <p class="tip" id="svFail" hidden>街景一直不出現？可以按「新分頁開啟街景」，或在右邊把看不到的題目選「看不到」。街景也可能是舊照片，標線以現場為準。</p>
+        <p class="addr" id="obsAddr" style="margin-top:12px"></p>
+      </div>
+      <div id="scnView" hidden>
+        <p class="arc">SCENARIO</p>
+        <p class="scnname" id="scnTitle"></p>
+        <div class="canvasHost" id="scnHost" role="img" aria-label="像素街景情境，請觀察路邊的標線、站牌與建築"><canvas id="scnCanvas"></canvas></div>
+        <p class="tip" id="scnDesc"></p>
+        <p class="tip">這是遊戲情境，不是真實地點。觀察畫面，再回答右邊的問題。</p>
       </div>
     </div>
-  </section>
 
-  <section class="start" id="start" aria-labelledby="h1">
-    <p class="arc top">PRESS START</p>
-    <h1 class="pxh" id="h1" data-px="輸入你想要|上車的地方" data-size="16" data-color="#ffd62e"><span class="sr">輸入你想要上車的地方</span></h1>
-    <p class="lede">輸入上車位置，用街景檢查路邊，再送出看看計程車會不會停。</p>
-
-    <form class="pbox form" id="form" novalidate>
-      <div class="formgrid">
-        <div>
-          <p class="arc" style="color:var(--taxi)">STAGE 1</p>
-          <div class="inwrap" id="inwrap">
-            <label class="lab" for="place">上車地點</label>
-            <div class="lane" id="lane" aria-hidden="true">
-              <small>▼ 手指放上來</small>
-              <div class="tl cycle" id="tl"><div class="box"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="pole"></div></div>
-            </div>
-            <input id="place" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="地名、地址或座標">
-          </div>
-          <div class="btns">
-            <button class="pbtn alt sm" id="locate" type="button">定位</button>
-            <a class="pbtn alt sm" id="mapLink" target="_blank" rel="noopener noreferrer" aria-disabled="true">地圖</a>
-            <a class="pbtn alt sm" id="svLink" target="_blank" rel="noopener noreferrer" aria-disabled="true">街景</a>
-          </div>
-          <p class="status" id="status" aria-live="polite" data-tone="">先輸入地點，按「定位」估算座標，再開街景確認。</p>
-        </div>
-
-        <div class="stage2" id="stage2">
-          <p class="arc">STAGE 2</p>
-          <fieldset class="grp">
-            <legend><span class="tag bad">不能等</span><span class="note">勾到一項就換地方</span></legend>
-            <label class="chk"><input type="checkbox" data-g="bad"><span>路邊有紅線，或有「禁止臨時停車」標誌</span></label>
-            <label class="chk"><input type="checkbox" data-g="bad"><span>公車站牌、公車停靠區</span></label>
-            <label class="chk"><input type="checkbox" data-g="bad"><span>斑馬線、路口轉角就在旁邊</span></label>
-            <label class="chk"><input type="checkbox" data-g="bad"><span>消防栓，或車道出入口（車庫、停車場）</span></label>
-          </fieldset>
-          <fieldset class="grp">
-            <legend><span class="tag warn">要小心</span><span class="note">可以等，動作要快</span></legend>
-            <label class="chk"><input type="checkbox" data-g="warn"><span>路邊是黃線，只能短暫上下客</span></label>
-            <label class="chk"><input type="checkbox" data-g="warn"><span>車道窄，後方車流快、機車多</span></label>
-            <label class="chk"><input type="checkbox" data-g="warn"><span>前方有彎道或坡，司機看不到乘客</span></label>
-          </fieldset>
-          <fieldset class="grp">
-            <legend><span class="tag good">加分</span><span class="note">看到越多越好</span></legend>
-            <label class="chk"><input type="checkbox" data-g="good"><span>路邊是白線或沒有劃線，前後視線開闊</span></label>
-            <label class="chk"><input type="checkbox" data-g="good"><span>附近有明顯地標，好跟司機說位置</span></label>
-            <label class="chk"><input type="checkbox" data-g="good"><span>有人行道可以站，不必站在車道旁</span></label>
-          </fieldset>
-          <button class="pbtn alt sm" id="clear" type="button">清除勾選</button>
-        </div>
+    <div class="pbox panel">
+      <div class="qhead">
+        <span class="arc" style="color:var(--orange)">DETECTIVE MODE</span>
+        <span class="qprog" id="qprog">0 / 10</span>
       </div>
-      <div class="submitrow">
-        <button class="pbtn big" id="submit" type="submit">送出 ▶ 開始招手</button>
+      <p class="muted" style="margin:0 0 4px;font-size:.95rem">看著畫面回答。全部回答完才能評分。</p>
+      <form id="qform" novalidate></form>
+      <p class="status" id="qStatus" aria-live="polite" data-tone=""></p>
+      <div class="qfoot">
+        <button class="pbtn plain" id="obsBack" type="button">◀ 上一步</button>
+        <button class="pbtn alt" id="qClear" type="button">清除答案</button>
+        <button class="pbtn big" id="qSubmit" type="button">送出評分 ▶</button>
       </div>
-    </form>
-  </section>
+    </div>
+  </div>
+</section>
 
-  <section class="pbox ending" id="ending" aria-labelledby="slogan">
-    <p class="arc">STAGE CLEAR</p>
-    <h2 class="pxh" id="slogan" data-px="安全搭車|你我不受罰" data-size="16" data-color="#2cf26b"><span class="sr">安全搭車 你我不受罰</span></h2>
-    <div class="endhost" id="endHost" aria-hidden="true"><canvas id="endCanvas"></canvas></div>
-    <p class="arc">SAFE RIDE / NO TICKET</p>
-  </section>
+<!-- ============ LOADING ============ -->
+<section id="s-load" class="screen" hidden aria-label="計算中">
+  <div class="pbox panel" style="text-align:center;padding:34px 16px">
+    <canvas id="loadMascot" width="48" height="42" aria-hidden="true" style="image-rendering:pixelated"></canvas>
+    <p class="arc" style="margin:12px 0 4px;color:var(--orange)">NOW LOADING...</p>
+    <div class="bar run" style="max-width:360px;margin-inline:auto"><i></i></div>
+    <p class="muted">小橘正在看路邊的標線…</p>
+  </div>
+</section>
 
-  <p class="foot">標誌與標線以現場為準。AI 定位只是估算，請在街景確認位置。這個頁面是叫車前的參考，不是法規說明。</p>
-</main>
-
-<div class="overlay" id="result" hidden>
-  <div class="pbox rbox" id="rbox" role="dialog" aria-modal="true" aria-labelledby="rTitle">
-    <div class="rscene" id="rHost"><canvas id="rCanvas"></canvas></div>
-    <p class="arc rwait">WAITING...</p>
-    <div class="rres" aria-live="polite">
-      <h2 class="pxh" id="rTitle" data-px="" data-size="16" data-color="#ffd62e"><span class="sr"></span></h2>
-      <p class="rplace" id="rPlace"></p>
-      <p id="rText"></p>
-      <ul class="rlist" id="rList"></ul>
+<!-- ============ RESULT ============ -->
+<section id="s-result" class="screen" hidden aria-labelledby="resName">
+  <div class="pbox resbox">
+    <div class="canvasHost" id="resHost" role="img" aria-label="結局動畫"><canvas id="resCanvas"></canvas></div>
+    <p class="endname" id="resEn">STAGE CLEAR</p>
+    <h2 class="pxh" id="resName" data-px="" data-size="16" data-color="#F47321"><span class="sr"></span></h2>
+    <p id="resLine" style="margin:6px 0 0"></p>
+    <div class="grade">
+      <div class="gl" id="resGrade">-</div>
+      <div class="gscore"><b id="resScore">0</b><span id="resGname"></span></div>
+    </div>
+    <div class="idx" id="resIdx"></div>
+    <div class="warnb" id="resWarn" hidden></div>
+    <div class="card" id="resFind"></div>
+    <div class="card" id="resEvents"></div>
+    <div class="card" id="resAcc" hidden></div>
+    <p class="note">分數是遊戲裡的參考指標，不是真實的計程車停靠機率，也不能取代交通法規判斷。遇到紅線、禁停標誌、公車站、路口或消防栓，一律先換地方。隨機事件只是遊戲情境，不會改變分數。</p>
+    <div class="rbtns">
+      <button class="pbtn big" id="rAgain" type="button">再玩一次</button>
+      <button class="pbtn alt big" id="rMove" type="button">換個地方</button>
     </div>
     <div class="rbtns">
-      <button class="pbtn" id="rPrimary" type="button">關閉</button>
-      <button class="pbtn alt sm" id="rSecondary" type="button">關閉</button>
+      <button class="pbtn plain" id="rEdit" type="button">◀ 回去改答案</button>
+      <button class="pbtn plain" id="rCopy" type="button">複製結果</button>
+      <button class="pbtn plain" id="rShare" type="button">分享</button>
     </div>
+    <p class="status" id="rStatus" aria-live="polite" data-tone=""></p>
+  </div>
+</section>
+
+<section class="pbox ending" id="ending" aria-labelledby="slogan">
+  <p class="arc">STAGE CLEAR</p>
+  <h2 class="pxh" id="slogan" data-px="安全搭車|你我不受罰" data-size="16" data-color="#F47321"><span class="sr">安全搭車 你我不受罰</span></h2>
+  <div class="endhost" id="endHost" aria-hidden="true"><canvas id="endCanvas"></canvas></div>
+  <p class="arc">SAFE RIDE / NO TICKET</p>
+</section>
+
+<p class="foot">標誌與標線以現場為準。街景可能是舊照片，AI 或地圖定位也只是估算。這個遊戲是叫車前的參考，不是法規說明。地圖資料：Google 地圖與 OpenStreetMap 貢獻者。</p>
+</div>
+
+<div class="overlay" id="achOv" hidden>
+  <div class="pbox dlg" role="dialog" aria-modal="true" aria-labelledby="achH">
+    <h2 id="achH">成就</h2>
+    <div class="stats" id="achStats"></div>
+    <div class="badges" id="badges"></div>
+    <button class="pbtn" id="achClose" type="button">關閉</button>
   </div>
 </div>
+<div class="toastc" id="toasts" aria-live="polite"></div>
 
 <script>
 (() => {
-  const $ = id => document.getElementById(id);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+'use strict';
+const $ = id => document.getElementById(id);
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+const smooth = () => (reduced.matches ? 'auto' : 'smooth');
 
-  /* ================= pixel text (canvas) ================= */
-  const hex = h => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
-  const pxEls = Array.from(document.querySelectorAll('.pxh'));
-  const lastW = new WeakMap();
+/* ============================================================
+   Palette
+   ============================================================ */
+const P = { cream:'#FFEEB3', mint:'#B4D7CD', steel:'#8EA8C3', orange:'#F47321', ink:'#2A3340', ink2:'#4A586B',
+  paper:'#FFF8DC', stDk:'#5C7A99', mnDk:'#7FB0A2', orDk:'#B8500F', orLt:'#FFB27A', bad:'#D13B2E', warn:'#E8B100', good:'#2E9D6B', white:'#FFFFFF' };
+const THEMES = {
+  day:   { sky:['#8EA8C3','#9DB8C8','#B4D7CD','#D2E6D2'], bldA:'#7C97B4', bldB:'#A3CBBF', win:P.cream, winDim:'#6F8AA8', walk:'#E6D9A4', walkHi:'#FFF3C2', walkDk:'#CDBD85', road:'#4A586B', roadLt:'#566579', dash:P.cream, curb:P.cream, curbDk:'#CDBD85', sun:P.cream },
+  dusk:  { sky:['#5C7A99','#8EA8C3','#F2A56A','#F47321'], bldA:'#4A586B', bldB:'#5C7A99', win:P.cream, winDim:'#3A4A62', walk:'#C9B98A', walkHi:'#E6D9A4', walkDk:'#A99A6E', road:'#3A4658', roadLt:'#46546A', dash:P.cream, curb:'#E6D9A4', curbDk:'#A99A6E', sun:P.cream },
+  night: { sky:['#1E2633','#2A3340','#3A4A62','#4A6585'], bldA:'#2A3340', bldB:'#374559', win:P.cream, winDim:'#4A586B', walk:'#6B7A8F', walkHi:'#8EA8C3', walkDk:'#56657A', road:'#222A36', roadLt:'#2C3644', dash:P.mint, curb:P.steel, curbDk:P.stDk, sun:P.cream, stars:true },
+  gold:  { sky:['#F47321','#F89A4A','#FFC878','#FFEEB3'], bldA:'#8EA8C3', bldB:'#B4D7CD', win:P.cream, winDim:'#7C97B4', walk:'#F3E3A8', walkHi:'#FFF8DC', walkDk:'#D8C685', road:'#4A586B', roadLt:'#566579', dash:P.cream, curb:P.cream, curbDk:'#D8C685', sun:'#FFF8DC' },
+  rain:  { sky:['#5C6F86','#6F8299','#8397AD','#9DB0C0'], bldA:'#52667E', bldB:'#6F8AA8', win:P.cream, winDim:'#46576C', walk:'#B7B08F', walkHi:'#D5CFA8', walkDk:'#8F8970', road:'#334052', roadLt:'#3F4E62', dash:P.mint, curb:'#D5CFA8', curbDk:'#8F8970', sun:'#C9D4DC', rain:true },
+  alert: { sky:['#1E2633','#3A2A33','#5A2F38','#7A3340'], bldA:'#2A3340', bldB:'#3A3A4C', win:'#FFD6A0', winDim:'#4A3A4A', walk:'#6B6275', walkHi:'#8E7F8F', walkDk:'#564E60', road:'#222029', roadLt:'#2C2A35', dash:P.steel, curb:'#8E7F8F', curbDk:'#564E60', sun:'#FFB27A', stars:true }
+};
 
-  function renderPx(el) {
-    const text = el.dataset.px || '';
-    if (!text) return;
-    const avail = Math.floor(el.clientWidth);
-    if (avail < 60) return;
-    const size = +(el.dataset.size || 16);
-    const fg = hex(el.dataset.color || '#fff6e8'), sh = hex('#0f0e1f');
-    const lines = text.split('|');
-    const font = '900 ' + size + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-    const m = document.createElement('canvas').getContext('2d');
-    m.font = font;
-    const w = Math.max.apply(null, lines.map(l => Math.ceil(m.measureText(l).width))) + 2;
-    let S = 6;
-    while (S > 1 && w * S > avail) S--;
-    const lh = Math.round(size * 1.2), h = lh * lines.length + 2;
-    const mask = document.createElement('canvas');
-    mask.width = w; mask.height = h;
-    const mc = mask.getContext('2d', { willReadFrequently: true });
-    mc.font = font; mc.textBaseline = 'top'; mc.fillStyle = '#000';
-    lines.forEach((l, i) => mc.fillText(l, 0, i * lh));
-    const src = mc.getImageData(0, 0, w, h).data;
-    let cv = el.querySelector('canvas');
-    if (!cv) { cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); el.appendChild(cv); }
-    cv.width = w; cv.height = h;
-    const cx = cv.getContext('2d');
-    const out = cx.createImageData(w, h), o = out.data;
-    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 110;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        if (on(x, y)) { o[i] = fg[0]; o[i + 1] = fg[1]; o[i + 2] = fg[2]; o[i + 3] = 255; }
-        else if (on(x - 1, y - 1)) { o[i] = sh[0]; o[i + 1] = sh[1]; o[i + 2] = sh[2]; o[i + 3] = 255; }
+/* ============================================================
+   Storage (all wrapped: it may be blocked)
+   ============================================================ */
+const KEY = 'texic.v2';
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify({ g: G, s: STATS })); } catch (e) { /* ignore */ } }
+const saved = load();
+const G = Object.assign({ mode:'normal', kind:null, stage:'title', place:'', loc:null, answers:{}, scn:null, daily:null }, saved.g || {});
+const STATS = Object.assign({ checked:0, safeStreak:0, success:0, best:0, ach:{}, daily:{}, sound:false }, saved.s || {});
+if (G.stage === 'result' || G.stage === 'load') G.stage = 'observe';
+
+/* ============================================================
+   Sound (8-bit, off by default)
+   ============================================================ */
+let actx = null;
+function audio() {
+  if (!STATS.sound) return null;
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
+  catch (e) { return null; }
+}
+function beep(seq, type) {
+  const a = audio(); if (!a) return;
+  let t = a.currentTime + 0.01;
+  seq.forEach(n => {
+    const [f, d, v] = n;
+    if (f > 0) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type || 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.06, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+    }
+    t += d;
+  });
+}
+const SFX = {
+  click: () => beep([[660, .05]]),
+  start: () => beep([[392, .08], [523, .08], [659, .08], [784, .16]]),
+  yes:   () => beep([[523, .05], [784, .07]]),
+  no:    () => beep([[392, .05], [330, .07]]),
+  PERFECT: () => beep([[523, .1], [659, .1], [784, .1], [1047, .12], [784, .1], [1047, .3]]),
+  SAFE:    () => beep([[523, .1], [659, .1], [784, .22]]),
+  CLOSE:   () => beep([[440, .12], [392, .12], [440, .12], [523, .24]]),
+  WRONG:   () => beep([[330, .16], [262, .16], [196, .32]]),
+  OVER:    () => beep([[196, .14], [147, .14], [110, .14], [82, .5]], 'sawtooth'),
+  honk:    () => beep([[311, .22], [0, .04], [311, .3]], 'sawtooth'),
+  ach:     () => beep([[784, .08], [988, .08], [1175, .08], [1568, .22]]),
+  tick:    () => beep([[880, .025]])
+};
+const sfx = n => { try { SFX[n] && SFX[n](); } catch (e) { /* ignore */ } };
+
+/* ============================================================
+   Pixel headings (canvas text)
+   ============================================================ */
+const hexRGB = h => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+const pxEls = Array.from(document.querySelectorAll('.pxh'));
+const lastW = new WeakMap();
+function renderPx(el) {
+  const text = el.dataset.px || '';
+  if (!text) return;
+  const avail = Math.floor(el.clientWidth);
+  if (avail < 60) return;
+  const size = +(el.dataset.size || 16);
+  const fg = hexRGB(el.dataset.color || P.orange), sh = hexRGB(P.ink);
+  const lines = text.split('|');
+  const font = '900 ' + size + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+  const m = document.createElement('canvas').getContext('2d');
+  m.font = font;
+  const w = Math.max.apply(null, lines.map(l => Math.ceil(m.measureText(l).width))) + 3;
+  let sc = 6;
+  while (sc > 1 && w * sc > avail) sc--;
+  const lh = Math.round(size * 1.2), h = lh * lines.length + 3;
+  const mask = document.createElement('canvas');
+  mask.width = w; mask.height = h;
+  const mc = mask.getContext('2d', { willReadFrequently: true });
+  mc.font = font; mc.textBaseline = 'top'; mc.fillStyle = '#000';
+  lines.forEach((l, i) => mc.fillText(l, 0, i * lh));
+  const src = mc.getImageData(0, 0, w, h).data;
+  let cv = el.querySelector('canvas');
+  if (!cv) { cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); el.appendChild(cv); }
+  cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d');
+  const out = cx.createImageData(w, h), o = out.data;
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 110;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (on(x, y)) { o[i] = fg[0]; o[i + 1] = fg[1]; o[i + 2] = fg[2]; o[i + 3] = 255; }
+    else if (on(x - 1, y - 1) || on(x - 1, y) || on(x, y - 1)) { o[i] = sh[0]; o[i + 1] = sh[1]; o[i + 2] = sh[2]; o[i + 3] = 255; }
+  }
+  cx.putImageData(out, 0, 0);
+  cv.style.width = (w * sc) + 'px'; cv.style.height = (h * sc) + 'px';
+  el.classList.add('px-on');
+  lastW.set(el, avail);
+}
+function setPx(el, text, color) {
+  el.dataset.px = text;
+  if (color) el.dataset.color = color;
+  el.querySelector('.sr').textContent = text.replace(/\|/g, '');
+  const t = text.replace(/\|/g, '');
+  const p = (document.fonts && document.fonts.load) ? document.fonts.load('900 16px "Noto Sans TC"', t).catch(() => {}) : Promise.resolve();
+  return p.then(() => renderPx(el));
+}
+Promise.all(pxEls.filter(e => e.dataset.px).map(e => (document.fonts && document.fonts.load)
+  ? document.fonts.load('900 16px "Noto Sans TC"', e.dataset.px.replace(/\|/g, '')).catch(() => {}) : Promise.resolve()))
+  .then(() => pxEls.forEach(renderPx));
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(es => es.forEach(en => { if (Math.floor(en.target.clientWidth) !== lastW.get(en.target)) renderPx(en.target); }));
+  pxEls.forEach(e => ro.observe(e));
+}
+
+/* ============================================================
+   Sprites: mascot 小橘 + badges
+   ============================================================ */
+const MS = [
+  '.....DDDDDD.....',
+  '.....DCCCCD.....',
+  '..DDDDDDDDDDDD..',
+  '.DOOOOOOOOOOOOD.',
+  '.DOSSSSSSSSSSOD.',
+  '.DOSSSSSSSSSSOD.',
+  '.DOSSSSSSSSSSOD.',
+  '.DOOOOOOOOOOOOD.',
+  '.DOCCOOOOOOCCOD.',
+  '.DOCCOOOOOOCCOD.',
+  '.DOOOODDDDOOOOD.',
+  '.DDDDDDDDDDDDDD.',
+  '..DD........DD..',
+  '..DD........DD..'
+];
+const MCOL = { D:P.ink, C:P.cream, O:P.orange, S:P.mint };
+const FACE = {
+  happy: [[4,5],[5,4],[6,5],[9,5],[10,4],[11,5],[5,9],[10,9]],
+  sad:   [[4,5],[5,5],[10,5],[11,5],[4,6,'W'],[6,9],[7,9],[8,9],[9,9],[5,10],[10,10]],
+  wow:   [[4,4],[5,4],[4,5],[5,5],[10,4],[11,4],[10,5],[11,5],[7,9],[8,9],[6,8,'D'],[9,8,'D']],
+  sleep: [[4,5],[5,5],[6,5],[9,5],[10,5],[11,5],[7,9],[8,9]]
+};
+function drawMascot(canvas, expr, scale, bob) {
+  const c = canvas.getContext('2d');
+  scale = scale || 3;
+  canvas.width = 16 * scale; canvas.height = 14 * scale + 0;
+  c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  const oy = bob ? 0 : 0;
+  const px = (x, y, col) => { c.fillStyle = col; c.fillRect(x * scale, (y + oy) * scale, scale, scale); };
+  MS.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') px(x, y, MCOL[row[x]]); });
+  (FACE[expr] || FACE.happy).forEach(f => px(f[0], f[1], f[2] === 'W' ? P.white : P.ink));
+  if (expr === 'happy' || expr === 'wow') { px(3, 7, P.orLt); px(12, 7, P.orLt); }
+}
+const mascotEl = $('mascot');
+let mascotExpr = 'happy', mascotFrame = 0;
+function setMascot(expr) { mascotExpr = expr; drawMascot(mascotEl, expr, 3); }
+if (!reduced.matches) setInterval(() => { mascotFrame ^= 1; mascotEl.style.transform = mascotFrame ? 'translateY(-2px)' : 'none'; }, 500);
+
+const SYM = {
+  taxi:  ['..###..', '.#####.', '#######', '#.....#', '#######', '.#...#.', '.......'],
+  star:  ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'],
+  drop:  ['...#...', '..###..', '..###..', '.#####.', '.#####.', '.#####.', '..###..'],
+  shield:['#######', '#######', '#######', '.#####.', '.#####.', '..###..', '...#...'],
+  eye:   ['.......', '.#####.', '##.#.##', '#.###.#', '##.#.##', '.#####.', '.......'],
+  stop:  ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..'],
+  bolt:  ['..####.', '.####..', '####...', '..####.', '...###.', '..##...', '.#.....'],
+  cal:   ['#.###.#', '#######', '#.....#', '#.#.#.#', '#.....#', '#.#.#.#', '#######']
+};
+function drawBadge(canvas, sym, color, locked) {
+  const s = 4, c = canvas.getContext('2d');
+  canvas.width = 14 * s; canvas.height = 14 * s;
+  c.imageSmoothingEnabled = false;
+  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x * s, y * s, w * s, h * s); };
+  const edge = P.ink;
+  R(3, 0, 8, 14, edge); R(1, 1, 12, 12, edge); R(0, 3, 14, 8, edge);
+  R(4, 1, 6, 12, color); R(2, 2, 10, 10, color); R(1, 4, 12, 6, color);
+  R(4, 1, 6, 1, 'rgba(255,255,255,.55)'); R(2, 2, 2, 1, 'rgba(255,255,255,.4)');
+  if (locked) { R(5, 5, 4, 4, P.ink); return; }
+  SYM[sym].forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') R(3 + i, 3 + j, 1, 1, P.ink); });
+}
+
+/* ============================================================
+   Pixel street scene engine
+   ============================================================ */
+const H = 88;
+const SIGN = ['..RRRRR..', '.RBBBBBR.', 'RBRBBBRBR', 'RBBRBRBBR', 'RBBBRBBBR', 'RBBRBRBBR', 'RBRBBBRBR', '.RBBBBBR.', '..RRRRR..'];
+const QMARK = ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..'];
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function interp(keys, p) {
+  for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const a = keys[i - 1], b = keys[i]; return a[1] + (b[1] - a[1]) * ((p - a[0]) / (b[0] - a[0])); }
+  return keys[keys.length - 1][1];
+}
+
+function Scene(canvas, host) {
+  const ctx = canvas.getContext('2d');
+  let S = 3, W = 120, bld = [], stars = [], dots = [], puffs = [], conf = [];
+  let cfg = null, raf = 0, prevX = null, visible = true, lastPuff = 0;
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  const glyph = (rows, x, y, map, s) => { s = s || 1; rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch !== '.') R(x + i * s, y + j * s, s, s, map[ch]); } }); };
+  const disc = (cx, cy, r, c) => { for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); R(cx - hw, cy + dy, hw * 2 + 1, 1, c); } };
+
+  function build() {
+    const r = rng(11);
+    bld = [];
+    for (let layer = 0; layer < 2; layer++) {
+      let x = -4, i = 0;
+      while (x < W + 4) {
+        const w = 14 + Math.floor(r() * 14), h = (layer ? 14 : 22) + Math.floor(r() * (layer ? 12 : 14));
+        const wins = [];
+        for (let wx = x + 2; wx < x + w - 3; wx += 4) for (let wy = 52 - h + 3; wy < 46; wy += 5) wins.push([wx, wy, r() < 0.55]);
+        bld.push({ layer, x, w, h, wins, sign: r() < 0.45 && layer === 0, sc: Math.floor(r() * 3) });
+        x += w + (layer ? 1 : 0); i++;
       }
     }
-    cx.putImageData(out, 0, 0);
-    cv.style.width = (w * S) + 'px';
-    cv.style.height = (h * S) + 'px';
-    el.classList.add('px-on');
-    lastW.set(el, avail);
+    stars = []; for (let i = 0; i < 28; i++) stars.push({ x: Math.floor(r() * W), y: Math.floor(r() * 30), p: r() * 6 });
+    dots = []; for (let i = 0; i < 40; i++) dots.push({ x: Math.floor(r() * W), y: 69 + Math.floor(r() * 14) });
   }
-  function setPx(el, text, color) {
-    el.dataset.px = text.split('').join('') ;
-    if (color) el.dataset.color = color;
-    el.querySelector('.sr').textContent = text.replace(/\|/g, '');
-    const t = text.replace(/\|/g, '');
-    const p = (document.fonts && document.fonts.load) ? document.fonts.load('900 16px "Noto Sans TC"', t).catch(() => {}) : Promise.resolve();
-    return p.then(() => renderPx(el));
-  }
-  const pxReady = pxEls.filter(e => e.dataset.px).map(e => (document.fonts && document.fonts.load)
-    ? document.fonts.load('900 16px "Noto Sans TC"', e.dataset.px.replace(/\|/g, '')).catch(() => {}) : Promise.resolve());
-  Promise.all(pxReady).then(() => pxEls.forEach(renderPx));
-  if (window.ResizeObserver) {
-    const ro = new ResizeObserver(es => es.forEach(en => {
-      const el = en.target;
-      if (Math.floor(el.clientWidth) !== lastW.get(el)) renderPx(el);
-    }));
-    pxEls.forEach(e => ro.observe(e));
+  function fit() {
+    const cw = Math.floor(host.clientWidth);
+    if (cw < 40) return;
+    S = cw < 520 ? 3 : 4;
+    W = Math.max(96, Math.floor(cw / S));
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = (W * S) + 'px'; canvas.style.height = (H * S) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    build();
+    if (cfg && !raf) render(cfg.lastP || 0, performance.now());
   }
 
-  /* ================= pixel scene engine ================= */
-  const C = {
-    ink: '#0f0e1f', sky1: '#0d1033', sky2: '#161c52', sky3: '#222d7a', sky4: '#36449e',
-    bldA: '#1b2150', bldB: '#262b66', win: '#ffe94a', winDim: '#3d4290',
-    walk: '#4c4f8a', walkHi: '#6a6eb0', walkDk: '#41447a', curb: '#9aa0d8', curbDk: '#6f74b8',
-    road: '#262638', roadLt: '#30304a', dash: '#e8e8f4', red: '#ff3b5c',
-    taxi: '#ffd62e', taxiDk: '#e8941a', glass: '#8fdcff', skin: '#ffcba4', hair: '#3a2418',
-    shirt: '#ff77a8', pants: '#9a90d6', green: '#2cf26b', white: '#fff6e8', blue: '#2f6df2',
-    gray: '#8b90c0', moon: '#fff3b0', moonDk: '#e0d080', lampPole: '#6a6eb0'
-  };
-  const H = 88;
-  const SIGN = ['..RRRRR..', '.RBBBBBR.', 'RBRBBBRBR', 'RBBRBRBBR', 'RBBBRBBBR', 'RBBRBRBBR', 'RBRBBBRBR', '.RBBBBBR.', '..RRRRR..'];
-  const QMARK = ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..'];
-  const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+  const th = () => THEMES[cfg.theme] || THEMES.day;
+  const fl = () => cfg.flags || {};
+  const lineColor = () => (fl().redline ? P.bad : fl().yellowline ? '#F2C230' : fl().whiteline ? P.white : null);
 
-  function rng(seed) {
-    let a = seed >>> 0;
-    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  }
-  function interp(keys, p) {
-    for (let i = 1; i < keys.length; i++) {
-      if (p <= keys[i][0]) { const a = keys[i - 1], b = keys[i]; return a[1] + (b[1] - a[1]) * ((p - a[0]) / (b[0] - a[0])); }
+  function drawBg(now) {
+    const T = th(), F = fl();
+    R(0, 0, W, 12, T.sky[0]); R(0, 12, W, 12, T.sky[1]); R(0, 24, W, 12, T.sky[2]); R(0, 36, W, 16, T.sky[3]);
+    [[12, 0], [24, 1], [36, 2]].forEach(b => { for (let x = 0; x < W; x += 2) { R(x, b[0] - 1, 1, 1, T.sky[b[1] + 1]); R(x + 1, b[0], 1, 1, T.sky[b[1]]); } });
+    if (T.stars) stars.forEach(s => { if (Math.sin(now / 420 + s.p) > -0.2) R(s.x, s.y, 1, 1, P.white); });
+    if (cfg.theme === 'dusk') disc(W - 22, 40, 7, T.sun); else disc(W - 22, 12, 6, T.sun);
+    bld.forEach(b => {
+      R(b.x, 52 - b.h, b.w, b.h, b.layer ? T.bldB : T.bldA);
+      b.wins.forEach(w => R(w[0], w[1], 2, 3, w[2] ? T.win : T.winDim));
+      if (b.sign) { const sx = b.x + b.w - 3, sy = 52 - b.h + 6, col = [P.orange, P.cream, P.mint][b.sc]; R(sx, sy, 3, 11, P.ink); R(sx + 1, sy + 1, 2, 9, col); R(sx + 1, sy + 3, 1, 1, P.ink); R(sx + 1, sy + 6, 1, 1, P.ink); }
+    });
+    /* store */
+    if (F.store) {
+      const x = Math.round(W * 0.06), glow = cfg.fx && cfg.fx.store;
+      R(x, 28, 34, 24, P.cream); R(x, 28, 34, 2, P.ink); R(x, 30, 34, 4, P.orange); R(x, 34, 34, 2, P.mint);
+      R(x + 4, 38, 10, 14, P.mnDk0 || '#7FB0A2'); R(x + 5, 39, 8, 13, glow ? P.cream : '#DDF1EA'); R(x + 16, 38, 14, 10, '#DDF1EA'); R(x + 22, 38, 1, 10, P.steel);
+      R(x + 2, 31, 6, 1, P.ink); R(x + 10, 31, 3, 1, P.ink); R(x + 16, 31, 8, 1, P.ink);
+      if (glow) { ctx.globalAlpha = 0.28; disc(x + 17, 46, 15, P.cream); ctx.globalAlpha = 1; }
     }
-    return keys[keys.length - 1][1];
-  }
-
-  function Scene(canvas, host) {
-    const ctx = canvas.getContext('2d');
-    let S = 3, W = 120, bld = [], stars = [], dots = [], puffs = [];
-    let st = null, raf = 0, lastPuff = 0, prevX = null, visible = true;
-    const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
-    const glyph = (rows, x, y, map, s) => {
-      s = s || 1;
-      rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch !== '.') R(x + i * s, y + j * s, s, s, map[ch]); } });
-    };
-    const disc = (cx, cy, r, c) => { for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); R(cx - hw, cy + dy, hw * 2 + 1, 1, c); } };
-
-    function build() {
-      const r = rng(11);
-      bld = [];
-      for (let layer = 0; layer < 2; layer++) {
-        let x = -4;
-        while (x < W + 4) {
-          const w = 14 + Math.floor(r() * 14);
-          const h = (layer ? 14 : 22) + Math.floor(r() * (layer ? 12 : 14));
-          const wins = [];
-          for (let wx = x + 2; wx < x + w - 3; wx += 4) for (let wy = 52 - h + 3; wy < 48; wy += 5) wins.push([wx, wy, r() < 0.55]);
-          bld.push({ layer, x, w, h, wins });
-          x += w + (layer ? 1 : 0);
-        }
-      }
-      stars = [];
-      for (let i = 0; i < 28; i++) stars.push({ x: Math.floor(r() * W), y: Math.floor(r() * 30), p: r() * 6 });
-      dots = [];
-      for (let i = 0; i < 40; i++) dots.push({ x: Math.floor(r() * W), y: 69 + Math.floor(r() * 14) });
+    /* lamp */
+    const lx = Math.round(W * 0.2);
+    R(lx, 36, 1, 16, T.stDk0 || P.ink2); R(lx - 3, 35, 5, 2, P.ink2);
+    if (cfg.theme === 'night' || cfg.theme === 'alert' || cfg.theme === 'dusk') { ctx.globalAlpha = 0.16; disc(lx - 1, 38, 8, T.win); ctx.globalAlpha = 0.22; disc(lx - 1, 38, 5, T.win); ctx.globalAlpha = 1; R(lx - 2, 37, 3, 1, T.win); }
+    /* arcade (騎樓) */
+    if (F.arcade) {
+      R(0, 33, W, 3, P.ink2); R(0, 36, W, 6, P.steel); R(0, 36, W, 1, P.cream); R(0, 42, W, 1, P.ink);
+      for (let x = 4; x < W; x += 24) R(x, 43, 3, 9, P.cream), R(x + 3, 43, 1, 9, P.ink2);
+      ctx.globalAlpha = 0.25; R(0, 43, W, 9, P.ink); ctx.globalAlpha = 1;
     }
-
-    function fit() {
-      const cw = Math.floor(host.clientWidth);
-      if (cw < 40) return;
-      S = cw < 520 ? 3 : 4;
-      W = Math.max(96, Math.floor(cw / S));
-      canvas.width = W; canvas.height = H;
-      canvas.style.width = (W * S) + 'px';
-      canvas.style.height = (H * S) + 'px';
-      ctx.imageSmoothingEnabled = false;
-      build();
-      if (st && !raf) render(st.lastP || 0, performance.now());
+    /* night market lanterns + stalls */
+    if (F.stalls) {
+      for (let x = 2; x < W; x += 9) { R(x, 40, 1, 2, P.ink); R(x - 1, 42, 3, 3, (x / 9 | 0) % 2 ? P.orange : P.cream); R(x, 45, 1, 1, P.ink); }
+      R(0, 40, W, 1, P.ink);
     }
-
-    function drawBg(now) {
-      R(0, 0, W, 12, C.sky1); R(0, 12, W, 12, C.sky2); R(0, 24, W, 12, C.sky3); R(0, 36, W, 16, C.sky4);
-      [[12, C.sky1, C.sky2], [24, C.sky2, C.sky3], [36, C.sky3, C.sky4]].forEach(b => {
-        for (let x = 0; x < W; x += 2) { R(x, b[0] - 1, 1, 1, b[2]); R(x + 1, b[0], 1, 1, b[1]); }
+    /* sidewalk / curb / road */
+    R(0, 52, W, 12, T.walk); R(0, 52, W, 1, T.walkHi);
+    for (let x = 6; x < W; x += 14) R(x, 53, 1, 11, T.walkDk);
+    R(0, 64, W, 2, T.curb); R(0, 65, W, 1, T.curbDk);
+    R(0, 66, W, 22, T.road);
+    dots.forEach(d => R(d.x, d.y, 1, 1, T.roadLt));
+    for (let x = 2; x < W; x += 16) R(x, 86, 8, 1, T.dash);
+    /* curb line (紅/黃/白) */
+    const lc = lineColor();
+    if (lc) { R(0, 66, W, 2, lc); if (F.redline) for (let x = 0; x < W; x += 8) R(x, 68, 4, 1, 'rgba(0,0,0,.18)'); }
+    /* driveway */
+    if (F.driveway) {
+      const x = Math.round(W * 0.38);
+      R(x, 40, 22, 12, P.ink2); R(x + 1, 41, 20, 11, '#6C7B8F'); for (let i = 0; i < 5; i++) R(x + 1, 42 + i * 2, 20, 1, '#59677A');
+      R(x - 1, 52, 24, 12, T.walkDk); R(x + 2, 53, 18, 10, T.walk);
+      R(x - 2, 64, 26, 2, T.walkDk);
+    }
+    /* crosswalk */
+    if (F.crosswalk) {
+      const x = Math.round(W * 0.7);
+      for (let i = 0; i < 6; i++) R(x + i * 4, 66, 2, 22, P.white);
+      R(x - 2, 64, 26, 2, P.white);
+      for (let i = 0; i < 6; i++) R(x + i * 4, 56, 2, 8, 'rgba(255,255,255,.75)');
+    }
+    /* hydrant */
+    if (F.hydrant) {
+      const x = Math.round(W * 0.46);
+      R(x, 56, 6, 8, P.bad); R(x - 1, 58, 8, 2, P.bad); R(x + 1, 54, 4, 2, P.bad); R(x + 2, 52, 2, 2, P.ink); R(x, 63, 6, 1, P.ink); R(x + 2, 58, 2, 2, P.cream);
+    }
+    /* bus stop */
+    if (F.busstop) {
+      const x = Math.round(W * 0.8);
+      R(x, 34, 1, 30, P.ink2); R(x - 6, 30, 13, 9, P.steel); R(x - 6, 30, 13, 1, P.ink); R(x - 6, 38, 13, 1, P.ink); R(x - 6, 30, 1, 9, P.ink); R(x + 6, 30, 1, 9, P.ink);
+      R(x - 4, 33, 9, 4, P.cream); R(x - 3, 34, 3, 2, P.orange); R(x + 1, 34, 3, 2, P.orange);
+      R(x - 14, 44, 14, 2, P.ink2); R(x - 14, 46, 1, 18, P.ink2); R(x - 2, 46, 1, 18, P.ink2); R(x - 12, 50, 10, 2, P.mint);
+    }
+    /* parked scooters */
+    if (F.bikes) {
+      const bx = [0.1, 0.17, 0.24, 0.31].map(v => Math.round(W * v + 20));
+      bx.forEach((x, i) => scooter(x, 60 + (i % 2), i % 2 ? P.steel : P.mint, true));
+    }
+    /* narrow: parked car on the road edge */
+    if (F.narrow) {
+      const x = Math.round(W * 0.12);
+      R(x, 71, 26, 9, P.steel); R(x + 5, 67, 14, 5, P.steel); R(x + 7, 68, 4, 3, P.cream); R(x + 13, 68, 4, 3, P.cream);
+      R(x, 79, 26, 1, P.ink); R(x + 3, 79, 5, 3, P.ink); R(x + 17, 79, 5, 3, P.ink); R(x + 24, 73, 2, 2, P.cream);
+    }
+    /* stalls on the walk */
+    if (F.stalls) {
+      [0.32, 0.64].forEach((v, i) => {
+        const x = Math.round(W * v);
+        for (let k = 0; k < 8; k++) R(x + k * 2, 50, 2, 4, k % 2 ? P.cream : P.orange);
+        R(x, 54, 16, 8, P.ink2); R(x + 1, 55, 14, 3, P.cream); R(x + 2, 62, 2, 2, P.ink); R(x + 12, 62, 2, 2, P.ink);
+        if (!reduced.matches && Math.floor(now / 300 + i) % 2) R(x + 6, 48, 2, 2, 'rgba(255,255,255,.7)');
       });
-      stars.forEach(s => { if (Math.sin(now / 420 + s.p) > -0.2) R(s.x, s.y, 1, 1, C.white); });
-      disc(W - 22, 12, 6, C.moon);
-      R(W - 24, 10, 2, 2, C.moonDk); R(W - 20, 14, 2, 1, C.moonDk);
-      bld.forEach(b => {
-        R(b.x, 52 - b.h, b.w, b.h, b.layer ? C.bldB : C.bldA);
-        b.wins.forEach(w => R(w[0], w[1], 2, 3, w[2] ? C.win : C.winDim));
-      });
-      /* street lamp */
-      const lx = Math.round(W * 0.16);
-      R(lx, 36, 1, 16, C.lampPole); R(lx - 3, 35, 5, 2, C.lampPole);
-      ctx.globalAlpha = 0.16; disc(lx - 1, 38, 8, C.win); ctx.globalAlpha = 0.22; disc(lx - 1, 38, 5, C.win); ctx.globalAlpha = 1;
-      R(lx - 2, 37, 3, 1, C.win);
-      /* sidewalk, curb, road */
-      R(0, 52, W, 12, C.walk); R(0, 52, W, 1, C.walkHi);
-      for (let x = 6; x < W; x += 14) R(x, 53, 1, 11, C.walkDk);
-      R(0, 64, W, 2, C.curb); R(0, 65, W, 1, C.curbDk);
-      R(0, 66, W, 22, C.road);
-      dots.forEach(d => R(d.x, d.y, 1, 1, C.roadLt));
-      for (let x = 2; x < W; x += 16) R(x, 86, 8, 1, C.dash);
     }
+  }
+  function scooter(x, y, col, parked) {
+    R(x, y + 2, 10, 3, P.ink); R(x + 1, y + 1, 7, 2, col); R(x + 7, y - 2, 2, 4, P.ink2); R(x + 6, y - 3, 4, 1, P.ink);
+    R(x + 1, y - 1, 5, 2, P.ink); R(x, y + 5, 3, 3, P.ink); R(x + 7, y + 5, 3, 3, P.ink); R(x + 1, y + 6, 1, 1, P.steel); R(x + 8, y + 6, 1, 1, P.steel);
+    if (!parked) { R(x - 3, y + 1, 2, 1, P.cream); }
+  }
+  function bus(x, y) {
+    x = Math.round(x);
+    R(x, y, 46, 18, P.ink); R(x + 1, y + 1, 44, 16, P.cream); R(x + 1, y + 11, 44, 3, P.orange); R(x + 1, y + 14, 44, 2, P.steel);
+    for (let i = 0; i < 6; i++) R(x + 4 + i * 7, y + 3, 5, 5, P.mint);
+    R(x + 40, y + 3, 5, 8, P.mint); R(x + 41, y - 3, 3, 3, P.ink);
+    [8, 34].forEach(wx => { R(x + wx, y + 14, 8, 5, P.ink); R(x + wx + 2, y + 15, 4, 3, P.steel); });
+  }
+  function drawPax(x, y, pose, now) {
+    const f = Math.floor(now / 140) % 2;
+    if (pose === 'wave' && f) y -= 1;
+    const run = pose === 'run';
+    R(x + 1, y + 11, 2, 4, P.ink2); R(x + 4, y + 11, 2, 4, P.ink2);
+    if (run && f) { R(x + 1, y + 11, 2, 3, P.ink2); R(x + 4, y + 12, 3, 3, P.ink2); }
+    R(x + 1, y + 15, 2, 1, P.ink); R(x + 4, y + 15, 2, 1, P.ink);
+    R(x, y + 5, 7, 6, P.steel); R(x + 1, y + 6, 5, 1, P.cream);
+    R(x + 1, y, 5, 5, '#FFCBA4'); R(x + 1, y, 5, 2, '#3a2418');
+    R(x + 2, y + 3, 1, 1, P.ink); R(x + 4, y + 3, 1, 1, P.ink);
+    R(x - 1, y + 6, 1, 4, '#FFCBA4');
+    if (pose === 'wave') { if (f) { R(x + 7, y + 3, 1, 3, '#FFCBA4'); R(x + 8, y + 1, 1, 3, '#FFCBA4'); } else R(x + 7, y, 1, 6, '#FFCBA4'); }
+    else R(x + 7, y + 6, 1, 4, '#FFCBA4');
+    if (cfg.theme === 'rain') { R(x - 1, y - 3, 9, 1, P.orange); R(x, y - 4, 7, 1, P.orange); R(x + 3, y - 2, 1, 6, P.ink2); }
+  }
+  function bubble(x, y, kind, now) {
+    y += Math.floor(now / 320) % 2;
+    R(x - 1, y, 13, 9, P.ink); R(x, y - 1, 11, 11, P.ink); R(x, y, 11, 9, P.white);
+    R(x + 4, y + 9, 3, 1, P.white); R(x + 3, y + 9, 1, 1, P.ink); R(x + 7, y + 9, 1, 1, P.ink); R(x + 4, y + 10, 3, 1, P.ink);
+    if (kind === 'bang') { R(x + 4, y + 1, 3, 4, P.bad); R(x + 4, y + 6, 3, 2, P.bad); }
+    else if (kind === 'q') glyph(QMARK, x + 3, y + 1, { '#': P.stDk }, 1);
+    else if (kind === 'heart') glyph(HEART, x + 2, y + 2, { '#': P.bad }, 1);
+  }
+  function taxi(tx, ty, o) {
+    tx = Math.round(tx); ty = Math.round(ty);
+    R(tx + 2, ty + 16, 30, 1, 'rgba(0,0,0,.4)');
+    if (o.beam) { ctx.globalAlpha = 0.22; for (let r = 0; r < 7; r++) R(tx + 33, ty + 9 + r, 16 - r * 2, 1, P.cream); ctx.globalAlpha = 1; }
+    R(tx + 14, ty, 6, 3, P.ink); R(tx + 15, ty + 1, 4, 1, P.cream);
+    R(tx + 9, ty + 3, 16, 6, P.ink); R(tx + 10, ty + 4, 14, 4, P.orange);
+    R(tx + 11, ty + 4, 5, 3, P.mint); R(tx + 18, ty + 4, 5, 3, P.mint);
+    if (o.rider) { R(tx + 19, ty + 5, 3, 2, '#FFCBA4'); R(tx + 19, ty + 4, 3, 1, '#3a2418'); }
+    R(tx + 1, ty + 8, 32, 7, P.ink); R(tx + 2, ty + 9, 30, 5, P.orange); R(tx + 2, ty + 13, 30, 1, P.orDk);
+    for (let i = 0; i < 28; i += 2) R(tx + 3 + i, ty + 10, 1, 1, P.ink);
+    R(tx + 31, ty + 10, 2, 2, P.white);
+    R(tx + 1, ty + 10, 1, 2, o.brake ? '#ff9a8c' : P.bad);
+    if (o.brake) { ctx.globalAlpha = 0.5; R(tx - 2, ty + 9, 2, 4, P.bad); ctx.globalAlpha = 1; }
+    [6, 23].forEach(wx => {
+      R(tx + wx, ty + 12, 5, 1, P.ink); R(tx + wx - 1, ty + 13, 7, 2, P.ink); R(tx + wx, ty + 15, 5, 1, P.ink);
+      if (o.hub) R(tx + wx + 1, ty + 13, 3, 1, P.steel); else R(tx + wx + 2, ty + 13, 1, 2, P.steel);
+    });
+  }
+  function sparkle(x, y, now, ph) { if (Math.sin(now / 160 + ph) > 0) { R(x, y - 1, 1, 3, P.cream); R(x - 1, y, 3, 1, P.cream); } else R(x, y, 1, 1, P.white); }
 
-    function drawProps(zone, paxX, now) {
-      const px = W - 12;
-      if (zone === 'danger') {
-        R(paxX - 30, 66, W - (paxX - 30), 2, C.red);
-        R(px, 44, 1, 20, C.gray);
-        glyph(SIGN, px - 4, 36, { R: C.red, B: C.blue }, 1);
-      } else {
-        R(px, 36, 1, 28, C.gray);
-        R(px - 3, 24, 7, 15, C.ink); R(px - 3, 24, 7, 1, C.curb); R(px - 3, 38, 7, 1, C.curb); R(px - 3, 24, 1, 15, C.curb); R(px + 3, 24, 1, 15, C.curb);
-        R(px - 1, 26, 3, 3, '#4a1830'); R(px - 1, 30, 3, 3, '#4a4520'); R(px - 1, 34, 3, 3, C.green);
-        ctx.globalAlpha = 0.25; disc(px, 35, 5, C.green); ctx.globalAlpha = 1;
-      }
+  function drawRain(now) {
+    const r = rng(5);
+    for (let i = 0; i < 46; i++) {
+      const x0 = r() * (W + 30), sp = 60 + r() * 50, y = ((now / 1000 * sp) + r() * H) % H, x = (x0 - y * 0.35 + W) % W;
+      R(x, y, 1, 3, 'rgba(210,230,245,.75)');
     }
+    ctx.globalAlpha = 0.12; R(0, 0, W, H, P.ink2); ctx.globalAlpha = 1;
+  }
+  function drawConfetti(now, t0) {
+    const dt = (now - t0) / 1000;
+    if (!conf.length) { const r = rng(9); for (let i = 0; i < 46; i++) conf.push({ x: r() * W, v: 14 + r() * 22, ph: r() * 6, c: [P.orange, P.cream, P.mint, P.steel][i % 4] }); }
+    conf.forEach(c => { const y = (dt * c.v + c.ph * 5) % (H + 6) - 4; R(c.x + Math.sin(dt * 3 + c.ph) * 2, y, 2, 2, c.c); });
+  }
 
-    function drawPax(x, y, pose, now) {
-      const f = Math.floor(now / 140) % 2;
-      if (pose === 'wave' && f) y -= 1;
-      R(x + 1, y + 11, 2, 4, C.pants); R(x + 4, y + 11, 2, 4, C.pants);
-      R(x + 1, y + 15, 2, 1, C.ink); R(x + 4, y + 15, 2, 1, C.ink);
-      R(x, y + 5, 7, 6, C.shirt);
-      R(x + 1, y, 5, 5, C.skin); R(x + 1, y, 5, 2, C.hair);
-      R(x + 2, y + 3, 1, 1, C.ink); R(x + 4, y + 3, 1, 1, C.ink);
-      R(x - 1, y + 6, 1, 4, C.skin);
-      if (pose === 'wave') {
-        if (f) { R(x + 7, y + 3, 1, 3, C.skin); R(x + 8, y + 1, 1, 3, C.skin); }
-        else { R(x + 7, y, 1, 6, C.skin); }
-      } else { R(x + 7, y + 6, 1, 4, C.skin); }
+  function render(p, now) {
+    cfg.lastP = p;
+    const F = fl(), fx = cfg.fx || {};
+    ctx.save();
+    if (fx.shake && p > 0.3 && p < 0.9 && !reduced.matches) ctx.translate(Math.round((Math.random() - 0.5) * 3), Math.round((Math.random() - 0.5) * 3));
+    drawBg(now);
+    const paxX = Math.round(W * 0.55);
+    let taxiX = -60, brake = false, bub = null, pax = { x: paxX, y: 48, pose: 'wave', vis: true }, rider = false, showTaxi = true;
+    const k = cfg.kind;
+    if (k === 'idle') { showTaxi = false; bub = Math.floor(now / 1800) % 2 ? 'bang' : null; }
+    else if (k === 'pass' || k === 'intro') {
+      taxiX = interp([[0, -38], [0.45, paxX - 64], [0.72, paxX - 4], [1, W + 40]], p);
+      if (p < 0.74) bub = 'bang'; else { bub = 'q'; pax.pose = 'down'; }
+    } else if (k === 'fast') {
+      taxiX = interp([[0, -38], [0.5, paxX - 30], [1, W + 60]], p * p * (3 - 2 * p) * 0.4 + p * 0.6);
+      bub = p < 0.5 ? 'bang' : 'q'; if (p >= 0.5) pax.pose = 'down';
+    } else if (k === 'stop') {
+      const stopX = paxX - 14;
+      if (p < 0.4) { const u = p / 0.4; taxiX = -38 + (stopX + 38) * (1 - Math.pow(1 - u, 3)); brake = u > 0.55; bub = 'bang'; }
+      else if (p < 0.72) { taxiX = stopX; brake = p < 0.5; bub = p < 0.52 ? 'heart' : null; if (p >= 0.52) pax.pose = 'down'; }
+      else { const v = (p - 0.72) / 0.28; taxiX = stopX + (W + 40 - stopX) * v * v; }
+      if (p >= 0.5 && p < 0.66) { const u = (p - 0.5) / 0.16; pax.x = paxX + (stopX + 17 - paxX) * u; pax.y = 48 + 14 * u; pax.pose = 'down'; } else if (p >= 0.66) pax.vis = false;
+      rider = p >= 0.66;
+    } else if (k === 'late') {
+      const stopX = paxX + 22;
+      if (p < 0.4) { const u = p / 0.4; taxiX = -38 + (stopX + 38) * (1 - Math.pow(1 - u, 2)); brake = u > 0.6; bub = 'bang'; }
+      else if (p < 0.78) { taxiX = stopX; brake = true; bub = p < 0.5 ? 'q' : null; if (p >= 0.5) { pax.pose = 'run'; const u = Math.min(1, (p - 0.5) / 0.22); pax.x = paxX + (stopX + 17 - paxX) * u; pax.y = 48 + 14 * u; } if (p >= 0.72) pax.vis = false; }
+      else { const v = (p - 0.78) / 0.22; taxiX = stopX + (W + 40 - stopX) * v * v; pax.vis = false; }
+      rider = p >= 0.72;
     }
-
-    function drawBubble(x, y, kind, now) {
-      y += Math.floor(now / 320) % 2;
-      R(x - 1, y, 13, 9, C.ink); R(x, y - 1, 11, 11, C.ink);
-      R(x, y, 11, 9, C.white);
-      R(x + 4, y + 9, 3, 1, C.white); R(x + 3, y + 9, 1, 1, C.ink); R(x + 7, y + 9, 1, 1, C.ink); R(x + 4, y + 10, 3, 1, C.ink);
-      if (kind === 'bang') { R(x + 4, y + 1, 3, 4, C.red); R(x + 4, y + 6, 3, 2, C.red); }
-      else if (kind === 'q') glyph(QMARK, x + 3, y + 1, { '#': C.blue }, 1);
-      else if (kind === 'heart') glyph(HEART, x + 2, y + 2, { '#': C.red }, 1);
-    }
-
-    function drawTaxi(tx, ty, o, now) {
-      tx = Math.round(tx); ty = Math.round(ty);
-      R(tx + 2, ty + 16, 30, 1, '#161625');
-      if (o.beam) { ctx.globalAlpha = 0.22; for (let r = 0; r < 7; r++) R(tx + 33, ty + 9 + r, 16 - r * 2, 1, C.win); ctx.globalAlpha = 1; }
-      /* roof lamp */
-      R(tx + 14, ty, 6, 3, C.ink); R(tx + 15, ty + 1, 4, 1, C.white);
-      /* cabin */
-      R(tx + 9, ty + 3, 16, 6, C.ink); R(tx + 10, ty + 4, 14, 4, C.taxi);
-      R(tx + 11, ty + 4, 5, 3, C.glass); R(tx + 18, ty + 4, 5, 3, C.glass);
-      if (o.rider) { R(tx + 19, ty + 5, 3, 2, C.skin); R(tx + 19, ty + 4, 3, 1, C.hair); }
-      /* body */
-      R(tx + 1, ty + 8, 32, 7, C.ink); R(tx + 2, ty + 9, 30, 5, C.taxi); R(tx + 2, ty + 13, 30, 1, C.taxiDk);
-      for (let i = 0; i < 28; i += 2) R(tx + 3 + i, ty + 10, 1, 1, C.ink);
-      R(tx + 31, ty + 10, 2, 2, C.white);
-      R(tx + 1, ty + 10, 1, 2, o.brake ? '#ff7a8c' : C.red);
-      if (o.brake) { ctx.globalAlpha = 0.5; R(tx - 2, ty + 9, 2, 4, C.red); ctx.globalAlpha = 1; }
-      /* wheels */
-      [6, 23].forEach(wx => {
-        R(tx + wx, ty + 12, 5, 1, C.ink); R(tx + wx - 1, ty + 13, 7, 2, C.ink); R(tx + wx, ty + 15, 5, 1, C.ink);
-        if (o.hub) R(tx + wx + 1, ty + 13, 3, 1, C.gray); else R(tx + wx + 2, ty + 13, 1, 2, C.gray);
-      });
-    }
-
-    function sparkle(x, y, now, ph) {
-      if (Math.sin(now / 160 + ph) > 0) { R(x, y - 1, 1, 3, C.taxi); R(x - 1, y, 3, 1, C.taxi); }
-      else R(x, y, 1, 1, C.white);
-    }
-
-    function render(p, now) {
-      st.lastP = p;
-      drawBg(now);
-      const paxX = Math.round(W * 0.55);
-      const zone = st.zone;
-      drawProps(zone, paxX, now);
-      let taxiX, brake = false, bubble = null, pax = { x: paxX, y: 48, pose: 'wave', vis: true }, rider = false;
-      if (st.kind === 'pass') {
-        taxiX = interp([[0, -38], [0.45, paxX - 64], [0.72, paxX - 4], [1, W + 40]], p);
-        if (p < 0.74) bubble = 'bang'; else { bubble = 'q'; pax.pose = 'down'; }
-      } else {
-        const stopX = paxX - 14;
-        if (p < 0.4) { const u = p / 0.4; taxiX = -38 + (stopX + 38) * (1 - Math.pow(1 - u, 3)); brake = u > 0.55; bubble = 'bang'; }
-        else if (p < 0.72) { taxiX = stopX; brake = p < 0.5; bubble = p < 0.52 ? 'heart' : null; if (p >= 0.52) pax.pose = 'down'; }
-        else { const v = (p - 0.72) / 0.28; taxiX = stopX + (W + 40 - stopX) * v * v; }
-        if (p >= 0.5 && p < 0.66) { const u = (p - 0.5) / 0.16; pax.x = paxX + (stopX + 17 - paxX) * u; pax.y = 48 + 14 * u; pax.pose = 'down'; }
-        else if (p >= 0.66) pax.vis = false;
-        rider = p >= 0.66;
-      }
-      const speed = prevX === null ? 0 : Math.abs(taxiX - prevX);
-      prevX = taxiX;
-      const moving = speed > 0.35;
+    /* props that must sit under the pax */
+    if (pax.vis) drawPax(Math.round(pax.x), Math.round(pax.y), pax.pose, now);
+    if (bub && pax.vis && !(fx.bus && p > 0.08 && p < 0.4)) bubble(paxX - 2, 34, bub, now);
+    if (fx.seen && pax.vis && k !== 'idle') { /* the driver spotted you */ }
+    if (fx.bus) { const u = (p - 0.06) / 0.34; if (u > 0 && u < 1) bus(-50 + (W + 70) * u, 62); }
+    if (fx.bikes) { for (let i = 0; i < 5; i++) { const u = ((p * 2.2 + i * 0.13) % 1); scooter(W + 12 - (W + 40) * u, 70 + (i % 3) * 5, [P.steel, P.mint, P.cream][i % 3], false); } }
+    const moving = prevX !== null && Math.abs(taxiX - prevX) > 0.35;
+    prevX = taxiX;
+    if (showTaxi) {
       if (moving && taxiX > -30 && taxiX < W && now - lastPuff > 110) { puffs.push({ x: taxiX + 1, y: 78, b: now }); lastPuff = now; }
-      if (pax.vis) drawPax(Math.round(pax.x), Math.round(pax.y), pax.pose, now);
-      if (bubble && pax.vis) drawBubble(paxX - 2, 34, bubble, now);
       puffs = puffs.filter(q => now - q.b < 700);
-      puffs.forEach(q => { const a = now - q.b; ctx.globalAlpha = 1 - a / 700; R(q.x - a / 40, q.y - a / 90, a > 350 ? 3 : 2, a > 350 ? 3 : 2, '#b9b5e6'); });
+      puffs.forEach(q => { const a = now - q.b; ctx.globalAlpha = 1 - a / 700; R(q.x - a / 40, q.y - a / 90, a > 350 ? 3 : 2, a > 350 ? 3 : 2, '#d8dbe6'); });
       ctx.globalAlpha = 1;
-      const ty = 68 - (moving && Math.floor(now / 110) % 2 ? 1 : 0);
-      drawTaxi(taxiX, ty, { brake, rider, hub: Math.floor(now / 70) % 2 === 0, beam: true }, now);
-      if (st.kind === 'stop' && p >= 0.66) {
-        sparkle(Math.round(paxX - 6), 56, now, 0); sparkle(Math.round(paxX + 12), 50, now, 2); sparkle(Math.round(paxX + 3), 44, now, 4);
-      }
-      if (st.endSign && p >= 1) {
-        const dt = now - (st.finT || now);
-        ctx.globalAlpha = 0.45; R(0, 0, W, H, '#000'); ctx.globalAlpha = 1;
-        const s = dt < 260 ? 2 : 3, w = 9 * s;
-        glyph(SIGN, Math.round(W / 2 - w / 2), 14 + Math.round(Math.sin(dt / 180) * 2), { R: C.red, B: C.blue }, s);
-      }
+      taxi(taxiX, 68 - (moving && Math.floor(now / 110) % 2 ? 1 : 0), { brake, rider, hub: Math.floor(now / 70) % 2 === 0, beam: cfg.theme !== 'day' && cfg.theme !== 'gold' });
     }
-
-    function frame(now) {
-      if (!st) return;
-      const p = Math.max(0, Math.min(1, (now - st.t0) / st.D));
-      if (visible || !st.loop) render(p, now);
-      if (p >= 1 && !st.fin) { st.fin = true; st.finT = now; if (st.onDone) st.onDone(); }
-      if (st.loop && st.fin && now - st.finT > st.hold) { st.t0 = now; st.fin = false; puffs = []; prevX = null; }
-      raf = requestAnimationFrame(frame);
+    if ((fx.sparkle || cfg.kind === 'stop' && cfg.theme === 'gold') && p >= 0.4) { sparkle(paxX - 6, 56, now, 0); sparkle(paxX + 12, 50, now, 2); sparkle(paxX + 3, 44, now, 4); sparkle(paxX + 22, 58, now, 1); }
+    if (cfg.kind === 'stop' && p >= 0.66) { sparkle(paxX - 6, 56, now, 0); sparkle(paxX + 12, 50, now, 2); }
+    if (THEMES[cfg.theme].rain || fx.rain) drawRain(now);
+    if (fx.confetti && p > 0.35) drawConfetti(now, cfg.t0 + cfg.D * 0.35);
+    if (fx.flash && p > 0.1 && Math.floor(now / 200) % 2 && p < 1) { ctx.globalAlpha = 0.22; R(0, 0, W, H, P.bad); ctx.globalAlpha = 1; }
+    if (cfg.endSign && p >= 1) {
+      const dt = now - (cfg.finT || now);
+      ctx.globalAlpha = 0.5; R(0, 0, W, H, P.ink); ctx.globalAlpha = 1;
+      const s = dt < 260 ? 2 : 3, w = 9 * s;
+      glyph(SIGN, Math.round(W / 2 - w / 2), 14 + Math.round(Math.sin(dt / 180) * 2), { R: P.bad, B: P.steel }, s);
     }
-
-    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
-
-    function play(kind, opts) {
-      stop();
-      st = Object.assign({ kind, zone: 'danger', D: kind === 'stop' ? 6400 : 5600, t0: performance.now(), fin: false, hold: 1200 }, opts || {});
-      puffs = []; prevX = null;
-      if (canvas.width < 40) fit();
-      if (reduced.matches) {
-        const now = performance.now();
-        render(kind === 'stop' ? 0.5 : 1, now);
-        st.fin = true; st.finT = now;
-        if (st.onDone) setTimeout(st.onDone, 0);
-        return;
-      }
-      raf = requestAnimationFrame(frame);
+    if (cfg.over && p >= 0.7) {
+      const a = Math.min(1, (p - 0.7) / 0.15); ctx.globalAlpha = 0.6 * a; R(0, 0, W, H, P.ink); ctx.globalAlpha = 1;
+      const LET = { G:['###','#..','#.#','#.#','###'], A:['.#.','#.#','###','#.#','#.#'], M:['#.#','###','###','#.#','#.#'], E:['###','#..','##.','#..','###'],
+        O:['###','#.#','#.#','#.#','###'], V:['#.#','#.#','#.#','#.#','.#.'], R:['##.','#.#','##.','#.#','#.#'] };
+      const word = ['GAME', 'OVER'], bw = 76, bx = Math.round(W / 2 - bw / 2), by = 28;
+      R(bx - 2, by - 2, bw + 4, 24, P.ink); R(bx, by, bw, 20, P.bad);
+      word.forEach((wd, wi) => { for (let i = 0; i < wd.length; i++) glyph(LET[wd[i]], bx + 5 + i * 8 + wi * 36, by + 5, { '#': P.cream }, 2); });
     }
-    function finishNow() { if (st && !st.fin) st.t0 = performance.now() - st.D - 1; }
+    ctx.restore();
+  }
 
-    if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(host);
-    if (window.IntersectionObserver) new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
+  function frame(now) {
+    if (!cfg) return;
+    const p = Math.max(0, Math.min(1, (now - cfg.t0) / cfg.D));
+    if (visible) render(p, now);
+    if (p >= 1 && !cfg.fin) { cfg.fin = true; cfg.finT = now; if (cfg.onDone) cfg.onDone(); }
+    if (cfg.loop && cfg.fin && now - cfg.finT > (cfg.hold || 900)) { cfg.t0 = now; cfg.fin = false; puffs = []; prevX = null; }
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+  function play(opts) {
+    stop();
+    cfg = Object.assign({ kind: 'idle', theme: 'day', flags: {}, fx: {}, D: 6000, t0: performance.now(), fin: false, hold: 1200 }, opts || {});
+    if (cfg.kind === 'idle') cfg.D = 1e12;
+    puffs = []; conf = []; prevX = null;
     fit();
-    return { play, stop, fit, finishNow };
-  }
-
-  /* ================= intro ================= */
-  const intro = Scene($('introCanvas'), $('introHost'));
-  const skipBtn = $('skip');
-  let introDone = false, skipped = false, introTimer = 0;
-  function goStart() { if (!reduced.matches) $('start').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  function startIntro() {
-    clearTimeout(introTimer);
-    introDone = false; skipped = false;
-    $('introPop').hidden = true;
-    skipBtn.textContent = '略過 ▶▶';
-    intro.play('pass', {
-      zone: 'danger', endSign: true,
-      onDone: () => {
-        introDone = true;
-        skipBtn.textContent = '重播 ↺';
-        if (skipped) { goStart(); return; }
-        $('introPop').hidden = false;
-        introTimer = setTimeout(() => { $('introPop').hidden = true; goStart(); }, 2800);
-      }
-    });
-  }
-  skipBtn.addEventListener('click', () => {
-    if (!introDone) { skipped = true; intro.finishNow(); }
-    else { window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' }); startIntro(); }
-  });
-
-  /* ================= location input ================= */
-  const place = $('place'), tl = $('tl'), lane = $('lane'), wrap = $('inwrap');
-  const sv = $('svLink'), mp = $('mapLink'), statusEl = $('status'), locBtn = $('locate');
-  const boxes = Array.from(document.querySelectorAll('.chk input'));
-  const state = { ai: null, busy: false };
-
-  let hover = false, focused = false;
-  function tlShow() { const on = hover || focused; tl.classList.toggle('on', on); lane.classList.toggle('on', on); }
-  function track(e) {
-    const r = wrap.getBoundingClientRect();
-    tl.style.left = Math.max(22, Math.min(r.width - 22, e.clientX - r.left)) + 'px';
-    hover = true; tlShow();
-  }
-  ['pointerenter', 'pointermove', 'pointerdown'].forEach(n => wrap.addEventListener(n, track));
-  ['pointerleave', 'pointercancel'].forEach(n => wrap.addEventListener(n, () => { hover = false; tlShow(); }));
-  place.addEventListener('focus', () => { focused = true; tlShow(); });
-  place.addEventListener('blur', () => { focused = false; tlShow(); });
-
-  function counts() {
-    const c = { bad: 0, warn: 0, good: 0 };
-    boxes.forEach(b => { if (b.checked) c[b.dataset.g]++; });
-    return c;
-  }
-  function updateTL() {
-    const c = counts();
-    tl.classList.remove('cycle', 's-red', 's-yel', 's-grn');
-    if (c.bad) tl.classList.add('s-red');
-    else if (c.warn) tl.classList.add('s-yel');
-    else if (c.good) tl.classList.add('s-grn');
-    else tl.classList.add('cycle');
-  }
-  boxes.forEach(b => b.addEventListener('change', updateTL));
-  $('clear').addEventListener('click', () => { boxes.forEach(b => { b.checked = false; }); updateTL(); });
-
-  const GM = /^https:\/\/(?:(?:www\.)?google\.[a-z.]+\/maps|maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i;
-  const inRange = (a, b) => Math.abs(a) <= 90 && Math.abs(b) <= 180;
-  function parse(v) {
-    v = v.trim();
-    if (!v) return { k: 'empty' };
-    const m = v.match(/^(-?\d{1,2}(?:\.\d+)?)\s*(?:[,，]|\s)\s*(-?\d{1,3}(?:\.\d+)?)$/)
-      || v.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/)
-      || v.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/)
-      || v.match(/[?&](?:q|query|ll|center|viewpoint)=(-?\d{1,2}\.\d+)(?:,|%2C)(-?\d{1,3}\.\d+)/i);
-    if (m && inRange(+m[1], +m[2])) return { k: 'coord', lat: +m[1], lng: +m[2] };
-    if (GM.test(v)) return { k: 'gmurl', url: v };
-    return { k: 'text', q: v };
-  }
-  function curLoc() {
-    const v = place.value.trim(), r = parse(v);
-    if (r.k === 'coord') return { lat: r.lat, lng: r.lng, src: 'input' };
-    if (state.ai && state.ai.q === v) return state.ai;
-    return null;
-  }
-  function setLink(a, href) {
-    if (href) { a.href = href; a.removeAttribute('aria-disabled'); }
-    else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
-  }
-  function say(msg, tone, coord) {
-    statusEl.textContent = msg;
-    statusEl.dataset.tone = tone || '';
-    if (coord) {
-      const c = document.createElement('span');
-      c.className = 'coord';
-      c.textContent = 'LAT ' + coord.lat.toFixed(5) + '  LNG ' + coord.lng.toFixed(5);
-      statusEl.appendChild(c);
-    }
-  }
-  function refresh(updateText) {
-    const v = place.value.trim(), r = parse(v), loc = curLoc();
-    setLink(sv, loc ? 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + loc.lat + ',' + loc.lng : null);
-    if (r.k === 'gmurl') setLink(mp, r.url);
-    else if (loc) setLink(mp, 'https://www.google.com/maps/search/?api=1&query=' + loc.lat + ',' + loc.lng);
-    else if (v) setLink(mp, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v));
-    else setLink(mp, null);
-    if (!updateText) return;
-    if (r.k === 'coord') say('座標已讀取，可以開街景。', 'ok', r);
-    else if (r.k === 'gmurl') say('這個連結讀不到座標。先開地圖，在要等車的位置長按，複製座標貼回來。', '');
-    else if (r.k === 'text') say('按「定位」讓 AI 估算座標，或按「地圖」自己找位置。', '');
-    else say('先輸入地點，按「定位」估算座標，再開街景確認。', '');
-  }
-  place.addEventListener('input', () => refresh(true));
-
-  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
-
-  async function getSample() {
-    try { return (window.claude && window.claude.use) ? await window.claude.use('sample') : null; }
-    catch (e) { return null; }
-  }
-  async function locate() {
-    if (state.busy) return;
-    const v = place.value.trim(), r = parse(v);
-    if (!v) { say('先輸入地點。', 'bad'); shake(place); place.focus(); return; }
-    if (r.k === 'coord') { refresh(true); return; }
-    state.busy = true; locBtn.setAttribute('aria-disabled', 'true');
-    say('定位中…', '');
-    const sample = await getSample();
-    if (!sample) {
-      try {
-        const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&q=' + encodeURIComponent(v));
-        const arr = await res.json();
-        const lat = arr[0] ? Number(arr[0].lat) : NaN, lng = arr[0] ? Number(arr[0].lon) : NaN;
-        if (!isFinite(lat) || !isFinite(lng)) say('找不到這個地點。換個寫法，或直接貼座標。', 'bad');
-        else if (place.value.trim() === v) {
-          state.ai = { q: v, lat, lng, name: String(arr[0].display_name || '').split(',')[0], src: 'osm' };
-          say('找到：' + (state.ai.name || v) + '。請開街景確認位置。', 'ok', state.ai);
-          refresh(false);
-        }
-      } catch (e) {
-        say('定位失敗。請貼上座標，或按「地圖」自己找位置。', 'bad');
-      }
-      state.busy = false; locBtn.removeAttribute('aria-disabled'); return;
-    }
-    const prompt = '你是地圖定位助手。使用者想在台灣叫計程車，地點描述如下：\n「' + v.slice(0, 120) + '」\n'
-      + '請估算這個地點的經緯度（WGS84）。只回傳一個 JSON 物件：{"found":true,"name":"簡短地名","lat":數字,"lng":數字,"confidence":"high|medium|low"}。'
-      + '無法判斷是哪裡時，found 設為 false。不要輸出其他文字。';
-    try {
-      const d = await sample.json(prompt, { modelTier: 'quick' });
-      const lat = Number(d && d.lat), lng = Number(d && d.lng);
-      if (!d || !d.found || !isFinite(lat) || !isFinite(lng) || !inRange(lat, lng)) {
-        say('找不到這個地點。換個寫法，或直接貼座標。', 'bad');
-      } else if (place.value.trim() === v) {
-        state.ai = { q: v, lat, lng, name: String(d.name || ''), src: 'ai' };
-        const conf = d.confidence === 'high' ? '高' : d.confidence === 'low' ? '低' : '中';
-        say('AI 估算：' + (state.ai.name || v) + '（可信度 ' + conf + '）。請開街景確認位置。', 'ok', state.ai);
-        refresh(false);
-      }
-    } catch (e) {
-      const code = e && e.code;
-      if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared') say('未允許 AI 定位。請貼上座標，或按「地圖」自己找位置。', 'bad');
-      else if (code === 'rate_limited') say('現在問太多次了，稍後再按「定位」。', 'bad');
-      else if (code === 'cancelled') say('', '');
-      else say('定位失敗，請再按一次「定位」，或貼上座標。', 'bad');
-    }
-    state.busy = false; locBtn.removeAttribute('aria-disabled');
-  }
-  locBtn.addEventListener('click', locate);
-
-  /* ================= result dialog ================= */
-  const result = $('result'), rbox = $('rbox');
-  const rScene = Scene($('rCanvas'), $('rHost'));
-  let lastFocus = null, rHandlers = [null, null];
-
-  function openResult(kind, info) {
-    lastFocus = document.activeElement;
-    rbox.classList.remove('done');
-    result.hidden = false;
-    $('rPlace').textContent = '上車地點：' + info.place;
-    $('rList').textContent = '';
-    $('rText').textContent = '';
-    const prim = $('rPrimary'), sec = $('rSecondary');
-    if (kind === 'fail') {
-      prim.textContent = '換個地方再試'; sec.textContent = '關閉';
-      rHandlers = [() => { closeResult(false); boxes.forEach(b => { b.checked = false; }); updateTL(); place.select(); place.focus(); $('start').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth' }); }, () => closeResult(true)];
-    } else {
-      prim.textContent = '安全搭車，完成 ▶'; sec.textContent = '改地點';
-      rHandlers = [() => { closeResult(false); $('ending').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' }); }, () => { closeResult(false); place.select(); place.focus(); }];
-    }
-    rScene.fit();
-    rScene.play(kind === 'fail' ? 'pass' : 'stop', {
-      zone: kind === 'fail' ? 'danger' : 'safe', endSign: kind === 'fail',
-      onDone: () => reveal(kind, info)
-    });
-    prim.focus();
-  }
-  function reveal(kind, info) {
-    const list = $('rList');
-    const add = t => { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); };
-    if (kind === 'fail') {
-      setPx($('rTitle'), '車子開走了…', '#ff3b5c');
-      $('rText').textContent = '這裡司機不能停。你在街景看到：';
-      info.bad.forEach(add);
-      add('往前或往後換一段路邊，再看一次街景。');
-    } else {
-      setPx($('rTitle'), '上車成功！', '#2cf26b');
-      if (info.warn.length) {
-        $('rText').textContent = '可以上車，但要留意：';
-        info.warn.forEach(add);
-        add('先看後方來車，上下車動作要快。');
-      } else {
-        $('rText').textContent = '路邊看起來可以讓車短暫靠邊。先看後方來車，動作要快。';
-      }
-    }
-    rbox.classList.add('done');
-  }
-  function closeResult(restore) {
-    if (result.hidden) return;
-    result.hidden = true;
-    rScene.stop();
-    if (restore && lastFocus && lastFocus.focus) lastFocus.focus();
-  }
-  $('rPrimary').addEventListener('click', () => rHandlers[0] && rHandlers[0]());
-  $('rSecondary').addEventListener('click', () => rHandlers[1] && rHandlers[1]());
-  result.addEventListener('click', e => { if (e.target === result) closeResult(true); });
-  document.addEventListener('keydown', e => {
-    if (result.hidden) return;
-    if (e.key === 'Escape') { closeResult(true); return; }
-    if (e.key === 'Tab') {
-      const f = Array.from(result.querySelectorAll('button'));
-      const i = f.indexOf(document.activeElement);
-      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
-      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
-    }
-  });
-
-  /* ================= submit ================= */
-  $('form').addEventListener('submit', e => {
-    e.preventDefault();
-    const v = place.value.trim();
-    if (!v) { say('先輸入上車地點。', 'bad'); shake(place); place.focus(); return; }
-    const c = counts();
-    if (!c.bad && !c.warn && !c.good) {
-      say('還沒看街景。先按「街景」，看著路邊勾選右邊的項目，再送出。', 'bad');
-      const s2 = $('stage2'); s2.classList.remove('flash'); void s2.offsetWidth; s2.classList.add('flash');
-      s2.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+    if (reduced.matches) {
+      const now = performance.now();
+      render(cfg.kind === 'stop' ? 0.5 : cfg.kind === 'idle' ? 0 : 1, now);
+      cfg.fin = true; cfg.finT = now;
+      if (cfg.onDone) setTimeout(cfg.onDone, 0);
       return;
     }
-    const labelsOf = g => boxes.filter(b => b.checked && b.dataset.g === g).map(b => b.parentElement.querySelector('span').textContent);
-    openResult(c.bad ? 'fail' : 'ok', { place: v, bad: labelsOf('bad'), warn: labelsOf('warn') });
+    raf = requestAnimationFrame(frame);
+  }
+  function finishNow() { if (cfg && !cfg.fin) cfg.t0 = performance.now() - cfg.D - 1; }
+  if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(host);
+  if (window.IntersectionObserver) new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
+  return { play, stop, fit, finishNow };
+}
+
+/* ============================================================
+   Game data
+   ============================================================ */
+const Q = [
+  { id:'red',  g:'bad',  t:'路邊有紅線，或有「禁止臨時停車」標誌嗎？', hint:'紅線不能停車，也不能臨時停車。' },
+  { id:'bus',  g:'bad',  t:'附近有公車站牌或公車停靠區嗎？', hint:'公車站附近要留給公車，計程車不要在這裡等。' },
+  { id:'cross',g:'bad',  t:'斑馬線或路口轉角就在旁邊嗎？', hint:'路口與行人穿越道附近不能臨時停車，也很危險。' },
+  { id:'hyd',  g:'bad',  t:'旁邊有消防栓，或車庫、停車場的車道出入口嗎？', hint:'消防栓和出入口前面不能停車。' },
+  { id:'yel',  g:'warn', t:'路邊是黃線嗎？', hint:'黃線可以短暫上下客，但不能久停。動作要快。' },
+  { id:'fast', g:'warn', t:'後方車流快、機車多，或前方有彎道、坡道擋住視線嗎？', hint:'視線差，司機和你都來不及反應。' },
+  { id:'room', g:'good', t:'路邊有足夠的空位，讓車短暫靠邊嗎？', hint:'前後有空位，車才有地方靠邊。' },
+  { id:'mark', g:'good', t:'附近有明顯的地標嗎？（超商、招牌）', hint:'地標讓司機和你更容易找到對方。' },
+  { id:'walk', g:'good', t:'有安全的人行空間可以站嗎？', hint:'有人行道或騎樓，就不必站在車道旁。' },
+  { id:'open', g:'good', t:'路邊是白線或沒有劃線，前後視線開闊嗎？', hint:'視線開闊，司機老遠就看得到你。' }
+];
+const QMAP = Object.fromEntries(Q.map(q => [q.id, q]));
+const CAT = { bad: ['危險', 'cat-bad'], warn: ['小心', 'cat-warn'], good: ['加分', 'cat-good'] };
+const BAD = ['red', 'bus', 'cross', 'hyd'];
+
+const SCN = [
+  { id:'arcade', name:'騎樓小巷', theme:'dusk', desc:'老社區的騎樓下，路邊停滿機車，巷子不寬。轉角的超商亮著燈。',
+    flags:{ arcade:1, bikes:1, narrow:1, store:1 }, truth:{ red:0, bus:0, cross:0, hyd:0, yel:0, fast:1, room:0, mark:1, walk:1, open:0 } },
+  { id:'busstop', name:'公車站前', theme:'day', desc:'大馬路旁有公車站牌和候車亭，路緣漆著紅線，前面就是斑馬線。',
+    flags:{ busstop:1, redline:1, crosswalk:1 }, truth:{ red:1, bus:1, cross:1, hyd:0, yel:0, fast:1, room:0, mark:0, walk:1, open:0 } },
+  { id:'market', name:'夜市入口', theme:'night', desc:'夜市口人擠人，攤車擺到路邊，機車一台接一台。',
+    flags:{ stalls:1, bikes:1, narrow:1, crosswalk:1 }, truth:{ red:0, bus:0, cross:1, hyd:0, yel:0, fast:1, room:0, mark:1, walk:0, open:0 } },
+  { id:'store', name:'超商門口', theme:'day', desc:'寬敞的雙向道，路邊是白線，旁邊有 24 小時超商和人行道。',
+    flags:{ store:1, whiteline:1 }, truth:{ red:0, bus:0, cross:0, hyd:0, yel:0, fast:0, room:1, mark:1, walk:1, open:1 } },
+  { id:'rainx', name:'雨中的路口', theme:'rain', desc:'下著雨，路緣畫著黃線，旁邊是路口和斑馬線。',
+    flags:{ yellowline:1, crosswalk:1, store:1 }, truth:{ red:0, bus:0, cross:1, hyd:0, yel:1, fast:0, room:1, mark:1, walk:1, open:0 } },
+  { id:'rainarc', name:'雨夜騎樓', theme:'rain', desc:'雨夜的騎樓下很乾，路邊是白線，前後都有空位，轉角有超商。',
+    flags:{ arcade:1, whiteline:1, store:1 }, truth:{ red:0, bus:0, cross:0, hyd:0, yel:0, fast:0, room:1, mark:1, walk:1, open:1 } },
+  { id:'garage', name:'巷口車庫', theme:'dusk', desc:'窄巷口有消防栓，旁邊是住戶的車庫出入口，路邊停著一台車。',
+    flags:{ driveway:1, hydrant:1, narrow:1 }, truth:{ red:0, bus:0, cross:0, hyd:1, yel:0, fast:0, room:0, mark:0, walk:0, open:0 } }
+];
+const ANS = v => (v ? 'yes' : 'no');
+
+const MODES = {
+  easy:   { name:'EASY',   tip:'每一題都有提示和危險標籤，適合第一次玩。' },
+  normal: { name:'NORMAL', tip:'沒有提示，自己觀察、自己判斷。' },
+  hard:   { name:'HARD',   tip:'題目順序打亂，沒有提示，會觸發兩個隨機事件，還有隱藏成就。' }
+};
+
+const EVENTS = [
+  { id:'bus',   text:'一台公車突然停在你面前！視線遮蔽。', fx:'bus' },
+  { id:'bikes', text:'前方有機車大量湧入！', fx:'bikes' },
+  { id:'rain',  text:'突然下雨！所有人都在路邊攔車。', fx:'rain' },
+  { id:'store', text:'附近有超商！司機比較容易辨認你的所在地。', fx:'store', cond: c => c.answers.mark === 'yes' },
+  { id:'gold',  text:'你站在一個非常適合攔車的黃金位置！', fx:'sparkle', cond: c => c.end === 'PERFECT' },
+  { id:'seen',  text:'司機看見你了，但前方無法安全停靠。', fx:'seen', cond: c => c.bad.length > 0 || c.answers.room === 'no' }
+];
+
+const ENDINGS = {
+  'PERFECT':     { zh:'完美攔車！', line:'找到完美的攔車位置。小橘都開心了。', theme:'gold',  kind:'stop', fx:{ confetti:1, sparkle:1 }, sfx:'PERFECT', mood:'happy' },
+  'SAFE RIDE':   { zh:'安全上車', line:'路邊可以讓車短暫靠邊，平安上車。', theme:'day',  kind:'stop', fx:{}, sfx:'SAFE', mood:'happy' },
+  'CLOSE CALL':  { zh:'差一點就成功', line:'車子停得有點遠，你追上去才上車。再找找更好的位置。', theme:'dusk', kind:'late', fx:{}, sfx:'CLOSE', mood:'wow' },
+  'WRONG PLACE': { zh:'這裡真的不適合', line:'計程車看到你，但不能停，只好開過去。', theme:'night', kind:'pass', fx:{}, sfx:'WRONG', mood:'sad' },
+  'GAME OVER':   { zh:'請立即離開', line:'這裡有多項危險或違規。先離開，換個安全的地方再叫車。', theme:'alert', kind:'fast', fx:{ flash:1, shake:1, bus:1 }, sfx:'OVER', mood:'sad' }
+};
+const GRADES = [
+  { g:'S', min:90, n:'黃金攔車區' }, { g:'A', min:80, n:'相當適合' }, { g:'B', min:65, n:'可以嘗試' },
+  { g:'C', min:50, n:'有點危險' }, { g:'D', min:35, n:'建議換地方' }, { g:'F', min:0, n:'請不要在這裡攔車' }
+];
+
+const ACH = [
+  { id:'first',  name:'新手上路', desc:'第一次成功招到車。', sym:'taxi',  col:P.orange },
+  { id:'master', name:'攔車大師', desc:'找到 S 級的黃金攔車區。', sym:'star', col:'#F2C230' },
+  { id:'rain',   name:'雨中求生', desc:'下雨天也成功上車。', sym:'drop', col:P.steel },
+  { id:'safe',   name:'安全第一', desc:'連續 3 次避開所有危險地點。', sym:'shield', col:P.mint },
+  { id:'watch',  name:'街頭觀察家', desc:'累計檢查 5 個地點。', sym:'eye', col:P.cream },
+  { id:'refuse', name:'拒絕冒險', desc:'發現一個不適合招車的地點。', sym:'stop', col:'#F6B3AB' },
+  { id:'hardA',  name:'街頭老手', desc:'HARD 模式拿到 A 級以上。', sym:'bolt', col:P.orLt, hidden:true },
+  { id:'daily',  name:'每日打卡', desc:'完成一次每日挑戰。', sym:'cal', col:P.mint, hidden:true }
+];
+
+/* ============================================================
+   Utilities
+   ============================================================ */
+function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function shuffleSeed(arr, seed) { const r = rng(seed), a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function say(el, msg, tone) { el.textContent = msg; el.dataset.tone = tone || ''; }
+function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const inRange = (a, b) => Math.abs(a) <= 90 && Math.abs(b) <= 180;
+
+/* ============================================================
+   Screens
+   ============================================================ */
+const SCREENS = ['title', 'locate', 'observe', 'load', 'result'];
+function show(name, scroll) {
+  G.stage = name;
+  SCREENS.forEach(s => { $('s-' + s).hidden = s !== name; });
+  if (name === 'title') { setMascot('happy'); }
+  else if (name === 'locate') setMascot('happy');
+  persist();
+  if (scroll !== false) { if (name === 'title') window.scrollTo({ top: 0, behavior: smooth() }); else $('s-' + name).scrollIntoView({ behavior: smooth(), block: 'start' }); }
+}
+function updateStatLine() {
+  const n = STATS.checked;
+  $('statLine').textContent = '已檢查 ' + n + ' 個地點　最高分 ' + (STATS.best || '-') + '　成就 ' + Object.keys(STATS.ach).length + '/' + ACH.length;
+  const d = STATS.daily[todayKey()];
+  $('dailySub').textContent = d ? '今天已完成，成績 ' + d + ' 分' : '每天一個新情境';
+  const hasResume = G.kind && (G.loc || G.scn) && Object.keys(G.answers).length && G.stage === 'title';
+  $('goResume').hidden = !hasResume;
+  if (hasResume) $('resumeSub').textContent = G.kind === 'addr' ? (G.loc && G.loc.addr ? G.loc.addr.slice(0, 20) : '上次的地點') : '上次的情境';
+}
+const introScene = Scene($('introCanvas'), $('introHost'));
+let introDone = false, introTimer = 0;
+function startIntro() {
+  clearTimeout(introTimer);
+  introDone = false; $('introPop').hidden = true; sync();
+  introScene.play({ kind:'intro', theme:'dusk', flags:{ redline:1, store:1 }, D:5600, endSign:true, onDone: () => {
+    introDone = true; $('introPop').hidden = false; sfx('wrong'); introTimer = setTimeout(() => { $('introPop').hidden = true; }, 3200);
+  } });
+  function sync() { /* keep placeholder */ }
+}
+
+/* mode buttons */
+function applyMode() {
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === G.mode)));
+  $('modeTip').textContent = MODES[G.mode].tip;
+  $('obsMode').textContent = MODES[G.mode].name;
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { G.mode = b.dataset.mode; applyMode(); sfx('click'); persist(); }));
+
+/* sound toggle */
+function applySound() { const b = $('btnSound'); b.setAttribute('aria-pressed', String(!!STATS.sound)); b.textContent = '音效：' + (STATS.sound ? '開' : '關'); }
+$('btnSound').addEventListener('click', () => { STATS.sound = !STATS.sound; applySound(); persist(); if (STATS.sound) { audio(); sfx('start'); } });
+
+/* ============================================================
+   LOCATE
+   ============================================================ */
+const place = $('place'), tl = $('tl'), lane = $('lane'), inwrap = $('inwrap');
+let hover = false, focused = false;
+function tlShow() { tl.classList.toggle('on', hover || focused); lane.classList.toggle('on', hover || focused); }
+['pointerenter', 'pointermove', 'pointerdown'].forEach(n => inwrap.addEventListener(n, e => {
+  const r = inwrap.getBoundingClientRect(); tl.style.left = Math.max(22, Math.min(r.width - 22, e.clientX - r.left)) + 'px'; hover = true; tlShow();
+}));
+['pointerleave', 'pointercancel'].forEach(n => inwrap.addEventListener(n, () => { hover = false; tlShow(); }));
+place.addEventListener('focus', () => { focused = true; tlShow(); });
+place.addEventListener('blur', () => { focused = false; tlShow(); });
+
+function parseCoord(v) {
+  v = v.trim();
+  const m = v.match(/^(-?\d{1,2}(?:\.\d+)?)\s*(?:[,，]|\s)\s*(-?\d{1,3}(?:\.\d+)?)$/)
+    || v.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/) || v.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/)
+    || v.match(/[?&](?:q|query|ll|center|viewpoint)=(-?\d{1,2}\.\d+)(?:,|%2C)(-?\d{1,3}\.\d+)/i);
+  return m && inRange(+m[1], +m[2]) ? { lat: +m[1], lng: +m[2] } : null;
+}
+const GM = /^https:\/\/(?:(?:www\.)?google\.[a-z.]+\/maps|maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i;
+const locBar = $('locBar'), locStatus = $('locStatus');
+let locBusy = false, reverseTok = 0;
+function busy(on) { locBusy = on; locBar.hidden = !on; locBar.classList.toggle('run', on); ['btnFind', 'btnGps'].forEach(i => $(i).setAttribute('aria-disabled', String(on))); }
+async function getJSON(url, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 10000);
+  try { const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+function paintLoc() {
+  const L = G.loc, ok = !!L;
+  $('addrCard').hidden = !ok; $('nudge').hidden = !ok; $('nudgeNote').hidden = !ok;
+  $('locNext').setAttribute('aria-disabled', String(!ok));
+  if (!ok) return;
+  $('addrText').textContent = L.addr || '（還沒有地址名稱，可以用座標繼續）';
+  $('addrCoord').textContent = 'LAT ' + L.lat.toFixed(5) + '  LNG ' + L.lng.toFixed(5);
+}
+async function reverse() {
+  if (!G.loc) return;
+  const tok = ++reverseTok, { lat, lng } = G.loc;
+  try {
+    const d = await getJSON('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=zh-TW&lat=' + lat + '&lon=' + lng, 8000);
+    if (tok !== reverseTok || !G.loc) return;
+    G.loc.addr = (d && d.display_name) ? String(d.display_name).split(',').slice(0, 4).join(' ').trim() : '';
+  } catch (e) { if (tok !== reverseTok || !G.loc) return; G.loc.addr = G.loc.addr || ''; }
+  paintLoc(); persist(); if (G.stage === 'observe') $('obsAddr').textContent = addrLine();
+}
+function setLoc(lat, lng, addr) { G.loc = { lat, lng, addr: addr || '' }; paintLoc(); persist(); reverse(); }
+function addrLine() { return G.loc ? '目前位置：' + (G.loc.addr || '（無地址名稱）') + '（' + G.loc.lat.toFixed(5) + ', ' + G.loc.lng.toFixed(5) + '）' : ''; }
+
+async function doFind() {
+  if (locBusy) return;
+  const v = place.value.trim();
+  G.place = v;
+  if (!v) { say(locStatus, '先輸入地點，或按「用我的位置」。', 'bad'); shake(place); place.focus(); return; }
+  const c = parseCoord(v);
+  if (c) { setLoc(c.lat, c.lng, ''); say(locStatus, '座標已讀取。地址名稱查詢中…', 'ok'); sfx('yes'); return; }
+  if (GM.test(v)) { say(locStatus, '這個連結讀不到座標。先開 Google 地圖，在要等車的位置長按，複製座標貼回來；或直接輸入地址。', 'bad'); return; }
+  busy(true); say(locStatus, '定位中…', '');
+  try {
+    let arr = await getJSON('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&countrycodes=tw&q=' + encodeURIComponent(v));
+    if (!arr || !arr.length) arr = await getJSON('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&q=' + encodeURIComponent(v));
+    const lat = arr && arr[0] ? Number(arr[0].lat) : NaN, lng = arr && arr[0] ? Number(arr[0].lon) : NaN;
+    if (!isFinite(lat) || !isFinite(lng)) { say(locStatus, '找不到這個地點。換個寫法（加上縣市、路名），或直接貼座標。', 'bad'); sfx('no'); }
+    else { setLoc(lat, lng, String(arr[0].display_name || '').split(',').slice(0, 4).join(' ').trim()); say(locStatus, '找到了！請看下面的位置，不對就微調，或用街景確認。', 'ok'); sfx('yes'); }
+  } catch (e) {
+    say(locStatus, '定位服務沒有回應（可能是網路問題）。可以重試，或直接貼上座標，也能用「用我的位置」。', 'bad'); sfx('no');
+  }
+  busy(false);
+}
+function doGps() {
+  if (locBusy) return;
+  if (!navigator.geolocation) { say(locStatus, '這個瀏覽器不支援定位。請輸入地址或座標。', 'bad'); return; }
+  if (window.isSecureContext === false) { say(locStatus, '定位需要 https 網址才能使用。請輸入地址或座標。', 'bad'); return; }
+  busy(true); say(locStatus, '請在瀏覽器的提示中允許定位…', '');
+  navigator.geolocation.getCurrentPosition(pos => {
+    busy(false);
+    place.value = pos.coords.latitude.toFixed(5) + ',' + pos.coords.longitude.toFixed(5);
+    setLoc(pos.coords.latitude, pos.coords.longitude, '');
+    say(locStatus, '已取得你的位置。精準度約 ' + Math.round(pos.coords.accuracy) + ' 公尺，請用街景確認。', 'ok'); sfx('yes');
+  }, err => {
+    busy(false);
+    const m = err.code === 1 ? '定位權限被拒絕。請到瀏覽器的網站設定允許定位，或直接輸入地址、座標。'
+      : err.code === 2 ? '現在抓不到位置訊號。請移到訊號好的地方，或輸入地址、座標。'
+      : '定位等太久了。請再按一次，或輸入地址、座標。';
+    say(locStatus, m, 'bad'); sfx('no');
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+}
+$('btnFind').addEventListener('click', doFind);
+$('btnGps').addEventListener('click', doGps);
+place.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doFind(); } });
+place.addEventListener('input', () => { G.place = place.value; });
+$('nudge').addEventListener('click', e => {
+  const b = e.target.closest('[data-d]'); if (!b || !G.loc) return;
+  const step = 0.000225, d = b.dataset.d;
+  if (d === 'n') G.loc.lat += step; if (d === 's') G.loc.lat -= step;
+  const k = step / Math.max(0.2, Math.cos(G.loc.lat * Math.PI / 180));
+  if (d === 'e') G.loc.lng += k; if (d === 'w') G.loc.lng -= k;
+  G.loc.addr = ''; place.value = G.loc.lat.toFixed(5) + ',' + G.loc.lng.toFixed(5);
+  paintLoc(); persist(); sfx('tick'); clearTimeout(nudgeT); nudgeT = setTimeout(reverse, 600);
+});
+let nudgeT = 0;
+$('locBack').addEventListener('click', () => { sfx('click'); show('title'); updateStatLine(); });
+$('locNext').addEventListener('click', () => {
+  if (!G.loc) { say(locStatus, '先定位，才能進入街頭偵探。', 'bad'); shake(place); return; }
+  G.kind = 'addr'; G.scn = null; sfx('start'); enterObserve();
+});
+
+/* ============================================================
+   OBSERVE
+   ============================================================ */
+const frame = $('frame'), vmsg = $('vmsg');
+const V = { tab: 'sv', heading: 0, osm: false };
+let vTimer = 0;
+function viewUrl() {
+  const { lat, lng } = G.loc;
+  if (V.tab === 'map') {
+    if (V.osm) { const d = 0.0025; return 'https://www.openstreetmap.org/export/embed.html?bbox=' + [lng - d, lat - d * 0.75, lng + d, lat + d * 0.75].join('%2C') + '&layer=mapnik&marker=' + lat + '%2C' + lng; }
+    return 'https://maps.google.com/maps?hl=zh-TW&q=' + lat + ',' + lng + '&z=18&output=embed';
+  }
+  return 'https://www.google.com/maps?layer=c&cbll=' + lat + ',' + lng + '&cbp=12,' + V.heading + ',0,0,0&output=svembed';
+}
+function renderViewer() {
+  if (!G.loc) return;
+  const sv = V.tab === 'sv';
+  $('tabSv').setAttribute('aria-pressed', String(sv)); $('tabSv').classList.toggle('alt', !sv);
+  $('tabMap').setAttribute('aria-pressed', String(!sv)); $('tabMap').classList.toggle('alt', sv);
+  $('tabSv').className = 'pbtn' + (sv ? '' : ' alt'); $('tabMap').className = 'pbtn' + (sv ? ' alt' : '');
+  $('vtag').textContent = sv ? 'STREET VIEW' : (V.osm ? 'MAP / OSM' : 'MAP');
+  $('headBtns').hidden = !sv; $('svTip').hidden = !sv; $('btnOsm').hidden = sv;
+  $('btnOsm').textContent = V.osm ? '改用 Google 地圖' : '改用 OpenStreetMap';
+  $('btnNew').href = sv ? 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + G.loc.lat + ',' + G.loc.lng : 'https://www.google.com/maps/search/?api=1&query=' + G.loc.lat + ',' + G.loc.lng;
+  $('btnNew').textContent = sv ? '新分頁開啟街景' : '新分頁開啟地圖';
+  $('svFail').hidden = true;
+  vmsg.hidden = false;
+  clearTimeout(vTimer);
+  vTimer = setTimeout(() => { vmsg.hidden = true; $('svFail').hidden = false; }, 9000);
+  frame.onload = () => { clearTimeout(vTimer); vmsg.hidden = true; $('svFail').hidden = !sv; };
+  frame.src = viewUrl();
+}
+$('tabSv').addEventListener('click', () => { V.tab = 'sv'; sfx('click'); renderViewer(); });
+$('tabMap').addEventListener('click', () => { V.tab = 'map'; sfx('click'); renderViewer(); });
+$('headBtns').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; V.heading = +b.dataset.h; sfx('tick'); renderViewer(); });
+$('btnOsm').addEventListener('click', () => { V.osm = !V.osm; sfx('click'); renderViewer(); });
+
+const scn = Scene($('scnCanvas'), $('scnHost'));
+let order = [];
+function buildQuestions() {
+  const f = $('qform'); f.textContent = '';
+  order = G.mode === 'hard' ? shuffleSeed(Q, G.seed || 7).map(q => q.id) : Q.map(q => q.id);
+  order.forEach((id, i) => {
+    const q = QMAP[id];
+    const fs = el('fieldset', 'q'); fs.dataset.q = id;
+    const lg = el('legend');
+    lg.appendChild(el('span', 'qn', String(i + 1)));
+    const t = el('span', null, q.t); t.style.minWidth = 0; lg.appendChild(t);
+    if (G.mode === 'easy') { const c = el('span', 'catchip ' + CAT[q.g][1], CAT[q.g][0]); lg.appendChild(c); }
+    fs.appendChild(lg);
+    if (G.mode === 'easy') fs.appendChild(el('span', 'hint', q.hint));
+    const opts = el('div', 'opts');
+    [['yes', '有'], ['no', '沒有'], ['unk', '看不到']].forEach(([v, label]) => {
+      const lb = el('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q_' + id; inp.value = v; inp.id = 'q_' + id + '_' + v;
+      if (G.answers[id] === v) inp.checked = true;
+      inp.addEventListener('change', () => {
+        G.answers[id] = v; fs.classList.remove('missing'); persist(); updateProg();
+        sfx(v === 'yes' && q.g === 'bad' ? 'no' : 'yes');
+        if (G.mode === 'easy' && v === 'yes' && q.g === 'bad') say($('qStatus'), '⚠ 這是危險訊號，這裡不適合攔車。', 'bad'); else say($('qStatus'), '', '');
+        setMascot(BAD.some(b => G.answers[b] === 'yes') ? 'wow' : 'happy');
+      });
+      const sp = el('span', null, label);
+      lb.appendChild(inp); lb.appendChild(sp); opts.appendChild(lb);
+    });
+    fs.appendChild(opts); f.appendChild(fs);
   });
+  updateProg();
+}
+function updateProg() { const n = Q.filter(q => G.answers[q.id]).length; $('qprog').textContent = n + ' / ' + Q.length; }
 
-  /* ================= ending banner ================= */
-  const endScene = Scene($('endCanvas'), $('endHost'));
-  endScene.play('stop', { zone: 'safe', loop: true, hold: 900 });
+function scnFlags() { return SCN.find(s => s.id === G.scn).flags; }
+function enterObserve() {
+  G.seed = G.seed || (Date.now() % 100000);
+  buildQuestions();
+  const isAddr = G.kind === 'addr';
+  $('addrView').hidden = !isAddr; $('scnView').hidden = isAddr;
+  applyMode();
+  if (isAddr) {
+    $('obsAddr').textContent = addrLine();
+    V.tab = 'sv'; renderViewer(); scn.stop();
+  } else {
+    const s = SCN.find(x => x.id === G.scn);
+    $('scnTitle').textContent = (G.kind === 'daily' ? '每日挑戰 ' + (G.daily || todayKey()) + '：' : '') + s.name;
+    $('scnDesc').textContent = '你現在位於「' + s.name + '」。' + s.desc + '請判斷這裡適不適合招車。';
+    frame.src = 'about:blank';
+    scn.play({ kind:'idle', theme:s.theme, flags:s.flags });
+  }
+  say($('qStatus'), '', '');
+  show('observe');
+  setMascot('happy');
+}
+$('obsBack').addEventListener('click', () => { sfx('click'); if (G.kind === 'addr') show('locate'); else { show('title'); updateStatLine(); } if (G.stage === 'locate') { paintLoc(); } });
+$('qClear').addEventListener('click', () => {
+  G.answers = {}; document.querySelectorAll('#qform input').forEach(i => { i.checked = false; });
+  document.querySelectorAll('#qform fieldset').forEach(f => f.classList.remove('missing'));
+  updateProg(); persist(); say($('qStatus'), '已清除所有答案。', 'ok'); sfx('click'); setMascot('happy');
+});
+$('qSubmit').addEventListener('click', () => {
+  const miss = Q.filter(q => !G.answers[q.id]);
+  if (miss.length) {
+    say($('qStatus'), '還有 ' + miss.length + ' 題沒回答。看不到的題目，請選「看不到」。', 'bad');
+    document.querySelectorAll('#qform fieldset').forEach(f => f.classList.toggle('missing', !G.answers[f.dataset.q]));
+    const first = document.querySelector('#qform fieldset.missing'); if (first) first.scrollIntoView({ behavior: smooth(), block: 'center' });
+    sfx('no'); return;
+  }
+  runResult();
+});
 
-  refresh(false);
-  updateTL();
-  startIntro();
+/* ============================================================
+   Scoring
+   ============================================================ */
+const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
+function evaluate(a) {
+  const y = id => a[id] === 'yes', u = id => a[id] === 'unk';
+  const bad = BAD.filter(y), warn = ['yel', 'fast'].filter(y);
+  const unk = Q.filter(q => u(q.id)).map(q => q.id), unkBad = BAD.filter(u).length;
+  const safety = clamp(65 - 28 * bad.length - (y('fast') ? 10 : 0) - (y('yel') ? 6 : 0) - 8 * unkBad + (y('walk') ? 18 : a.walk === 'no' ? -8 : 0) + (y('open') ? 10 : 0));
+  const hail = clamp(45 + (y('room') ? 30 : a.room === 'no' ? -10 : 0) + (y('open') ? 15 : 0) - (y('red') ? 35 : 0) - (y('bus') ? 25 : 0) - (y('cross') ? 15 : 0) - (y('hyd') ? 25 : 0) - (y('yel') ? 8 : 0) - (y('fast') ? 10 : 0) - 8 * unkBad);
+  const conv = clamp(35 + (y('mark') ? 30 : 0) + (y('walk') ? 15 : 0) + (y('room') ? 10 : 0) + (y('open') ? 10 : 0));
+  let total = clamp(safety * 0.4 + hail * 0.4 + conv * 0.2);
+  const cap = bad.length >= 2 ? 30 : bad.length === 1 ? 49 : 100;
+  total = Math.min(total, cap);
+  const grade = GRADES.find(g => total >= g.min);
+  let end;
+  if (bad.length >= 2) end = 'GAME OVER';
+  else if (bad.length === 1) end = 'WRONG PLACE';
+  else if (total >= 90 && !warn.length && !unk.length) end = 'PERFECT';
+  else if (total >= 65) end = 'SAFE RIDE';
+  else if (total >= 50) end = 'CLOSE CALL';
+  else end = 'WRONG PLACE';
+  return { safety, hail, conv, total, grade, bad, warn, unk, end, capped: cap < 100 };
+}
+
+/* ============================================================
+   Result
+   ============================================================ */
+const resScene = Scene($('resCanvas'), $('resHost'));
+let RES = null, countT = 0;
+function pickEvents(ctx, seedStr) {
+  const r = rng(hashStr(seedStr));
+  const pool = EVENTS.filter(e => !e.cond || e.cond(ctx));
+  const n = G.mode === 'hard' ? 2 : 1, out = [];
+  const p = pool.slice();
+  while (out.length < n && p.length) out.push(p.splice(Math.floor(r() * p.length), 1)[0]);
+  return out;
+}
+function runResult() {
+  show('load');
+  setMascot('wow'); drawMascot($('loadMascot'), 'wow', 3);
+  sfx('start');
+  setTimeout(() => {
+    const e = evaluate(G.answers);
+    const seedStr = G.kind === 'daily' ? ('daily' + (G.daily || todayKey())) : (String(Date.now()) + Math.random());
+    const events = pickEvents({ answers: G.answers, end: e.end, bad: e.bad }, seedStr);
+    RES = { e, events };
+    finalize();
+    showResult();
+  }, reduced.matches ? 200 : 1500);
+}
+function finalize() {
+  const { e, events } = RES;
+  STATS.checked += 1;
+  STATS.best = Math.max(STATS.best || 0, e.total);
+  STATS.safeStreak = e.bad.length ? 0 : (STATS.safeStreak || 0) + 1;
+  const success = e.end === 'PERFECT' || e.end === 'SAFE RIDE';
+  if (success) STATS.success += 1;
+  if (G.kind === 'daily') { const k = G.daily || todayKey(); STATS.daily[k] = Math.max(STATS.daily[k] || 0, e.total); }
+  const gain = [];
+  const give = id => { if (!STATS.ach[id]) { STATS.ach[id] = todayKey(); gain.push(ACH.find(a => a.id === id)); } };
+  if (success) give('first');
+  if (e.total >= 90 && !e.bad.length) give('master');
+  if (success && events.some(v => v.id === 'rain')) give('rain');
+  if (e.bad.length === 0 && STATS.safeStreak >= 3) give('safe');
+  if (STATS.checked >= 5) give('watch');
+  if (e.bad.length >= 1) give('refuse');
+  if (G.mode === 'hard' && (e.grade.g === 'S' || e.grade.g === 'A')) give('hardA');
+  if (G.kind === 'daily') give('daily');
+  RES.gain = gain;
+  persist(); updateStatLine();
+}
+function accuracyInfo() {
+  if (G.kind === 'addr') return null;
+  const s = SCN.find(x => x.id === G.scn); let ok = 0; const wrong = [];
+  Q.forEach(q => { const t = ANS(s.truth[q.id]); if (G.answers[q.id] === t) ok++; else wrong.push({ q, you: G.answers[q.id], t }); });
+  return { ok, wrong, name: s.name };
+}
+function buildFlagsFromAnswers() {
+  const a = G.answers, y = id => a[id] === 'yes';
+  if (G.kind !== 'addr') return Object.assign({}, scnFlags());
+  return { redline: y('red'), busstop: y('bus'), crosswalk: y('cross'), hydrant: y('hyd'), driveway: y('hyd'), yellowline: y('yel') && !y('red'), bikes: y('fast'), narrow: a.room === 'no', store: y('mark'), whiteline: y('open') && !y('red') && !y('yel'), arcade: false };
+}
+function labelOf(id) { return QMAP[id].t.replace(/[？?]$/, '').replace(/嗎$/, ''); }
+function showResult() {
+  const { e, events } = RES, E = ENDINGS[e.end];
+  show('result');
+  setMascot(E.mood); sfx(E.sfx);
+  /* animation */
+  const first = events[0], fx = Object.assign({}, E.fx);
+  if (first) { if (first.fx === 'rain') fx.rain = 1; if (first.fx === 'bus') fx.bus = 1; if (first.fx === 'bikes') fx.bikes = 1; if (first.fx === 'store') fx.store = 1; if (first.fx === 'sparkle') fx.sparkle = 1; }
+  const rain = events.some(v => v.id === 'rain');
+  const flags = buildFlagsFromAnswers();
+  if (first && first.fx === 'store') flags.store = 1;
+  resScene.play({ kind:E.kind, theme: rain && e.end !== 'GAME OVER' ? 'rain' : E.theme, flags, fx, D: e.end === 'GAME OVER' ? 4200 : 6400, endSign: e.end === 'WRONG PLACE', over: e.end === 'GAME OVER',
+    onDone: () => { if (e.end === 'GAME OVER') sfx('honk'); } });
+  if (e.end === 'GAME OVER') setTimeout(() => sfx('honk'), 500);
+  $('resEn').textContent = e.end + (e.end === 'PERFECT' || e.end === 'SAFE RIDE' ? ' / STAGE CLEAR' : '');
+  setPx($('resName'), E.zh, e.end === 'GAME OVER' || e.end === 'WRONG PLACE' ? '#D13B2E' : e.end === 'PERFECT' ? '#F47321' : '#F47321');
+  $('resLine').textContent = E.line;
+  const gl = $('resGrade'); gl.textContent = '-'; gl.classList.remove('pop');
+  $('resScore').textContent = '0'; $('resGname').textContent = '';
+  const idx = $('resIdx'); idx.textContent = '';
+  const rows = [['安全指數', e.safety], ['攔車指數', e.hail], ['便利指數', e.conv]];
+  const bars = rows.map(([n, v]) => {
+    const r = el('div', 'r'); r.appendChild(el('span', null, n));
+    const b = el('div', 'bar'), i = document.createElement('i'); b.appendChild(i); r.appendChild(b);
+    const s = el('small', null, '0'); r.appendChild(s); idx.appendChild(r); return { i, s, v };
+  });
+  clearInterval(countT);
+  const t0 = performance.now(), D = reduced.matches ? 1 : 1100;
+  countT = setInterval(() => {
+    const u = Math.min(1, (performance.now() - t0) / D);
+    bars.forEach(b => { b.i.style.width = Math.round(b.v * u) + '%'; b.s.textContent = Math.round(b.v * u); });
+    $('resScore').textContent = Math.round(e.total * u) + ' 分';
+    if (!reduced.matches && u < 1) sfx('tick');
+    if (u >= 1) { clearInterval(countT); gl.textContent = e.grade.g; gl.classList.add('pop'); $('resGname').textContent = e.grade.n; $('resScore').textContent = e.total + ' 分'; }
+  }, 60);
+  /* warning */
+  const w = $('resWarn');
+  if (e.bad.length) { w.hidden = false; w.textContent = '⚠ 發現 ' + e.bad.length + ' 項危險或違規訊號。即使其他地方有加分，分數也最高只到 ' + (e.bad.length >= 2 ? 'F' : 'D') + '。請先換地方。'; }
+  else if (e.unk.length) { w.hidden = false; w.textContent = '有 ' + e.unk.length + ' 題看不到。到現場再確認一次，再決定要不要在這裡等。'; w.style.boxShadow = '0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink)'; w.style.background = 'var(--cream)'; }
+  else { w.hidden = true; }
+  if (e.bad.length) { w.style.background = '#F6B3AB'; w.style.boxShadow = ''; }
+  /* findings */
+  const f = $('resFind'); f.textContent = '';
+  f.appendChild(el('h3', null, '街頭偵探筆記'));
+  const ul = el('ul');
+  const add = (cls, t) => { const li = el('li', cls, t); ul.appendChild(li); };
+  e.bad.forEach(id => add('b', '危險：' + labelOf(id)));
+  e.warn.forEach(id => add('w', '小心：' + labelOf(id)));
+  ['room', 'mark', 'walk', 'open'].filter(id => G.answers[id] === 'yes').forEach(id => add('g', '加分：' + labelOf(id)));
+  e.unk.forEach(id => add('u', '看不到：' + labelOf(id)));
+  if (!ul.children.length) add('', '沒有特別的發現。');
+  f.appendChild(ul);
+  /* events */
+  const ev = $('resEvents'); ev.textContent = '';
+  ev.appendChild(el('h3', null, '街頭事件'));
+  events.forEach(v => ev.appendChild(el('p', 'ev', '▶ ' + v.text)));
+  ev.appendChild(el('p', 'muted', '這只是遊戲情境，不會改變上面的分數與判斷。'));
+  ev.lastChild.style.cssText = 'font-size:.85rem;margin:4px 0 0';
+  /* accuracy */
+  const ac = accuracyInfo(), acEl = $('resAcc');
+  if (ac) {
+    acEl.hidden = false; acEl.textContent = '';
+    acEl.appendChild(el('h3', null, '觀察正確率：' + ac.ok + ' / ' + Q.length));
+    if (ac.wrong.length) {
+      const l = el('ul');
+      const nm = { yes:'有', no:'沒有', unk:'看不到' };
+      ac.wrong.forEach(w2 => l.appendChild(el('li', 'u', labelOf(w2.q.id) + '：你選「' + nm[w2.you] + '」，畫面是「' + nm[w2.t] + '」。')));
+      acEl.appendChild(l);
+    } else acEl.appendChild(el('p', null, '每一題都看對了，好眼力！'));
+  } else acEl.hidden = true;
+  say($('rStatus'), '', '');
+  /* achievements */
+  (RES.gain || []).forEach((a, i) => setTimeout(() => toast(a), 1500 + i * 900));
+}
+function resultText() {
+  const { e } = RES, E = ENDINGS[e.end];
+  const where = G.kind === 'addr' ? ((G.loc && G.loc.addr) || (G.loc ? G.loc.lat.toFixed(4) + ',' + G.loc.lng.toFixed(4) : '')) : ((G.kind === 'daily' ? '每日挑戰 ' : '隨機巷弄：') + SCN.find(s => s.id === G.scn).name);
+  return '【這裡能招車嗎？】' + where + '\n' + e.grade.g + ' 級 ' + e.grade.n + '（' + e.total + ' 分）　' + e.end + '：' + E.zh +
+    '\n安全 ' + e.safety + ' / 攔車 ' + e.hail + ' / 便利 ' + e.conv + '　模式 ' + MODES[G.mode].name +
+    (e.bad.length ? '\n⚠ 發現 ' + e.bad.length + ' 項危險或違規訊號' : '') + '\n安全搭車，你我不受罰！\n' + location.href.split('#')[0];
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* fall through */ }
+  try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;left:-999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+$('rCopy').addEventListener('click', async () => { if (!RES) return; const ok = await copyText(resultText()); say($('rStatus'), ok ? '已複製結果，可以貼給朋友。' : '複製失敗，請長按文字手動複製。', ok ? 'ok' : 'bad'); sfx(ok ? 'yes' : 'no'); });
+$('rShare').addEventListener('click', async () => {
+  if (!RES) return; const t = resultText();
+  if (navigator.share) { try { await navigator.share({ title: '這裡能招車嗎？', text: t.split('\n').slice(0, -1).join('\n'), url: location.href.split('#')[0] }); say($('rStatus'), '已開啟分享。', 'ok'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const ok = await copyText(t); say($('rStatus'), ok ? '這個瀏覽器不能直接分享，已複製結果。' : '分享失敗，請按「複製結果」。', ok ? 'ok' : 'bad');
+});
+$('rEdit').addEventListener('click', () => { sfx('click'); resScene.stop(); show('observe'); });
+$('rAgain').addEventListener('click', () => {
+  sfx('start'); resScene.stop();
+  G.answers = {}; G.seed = null;
+  if (G.kind === 'addr') enterObserve();
+  else if (G.kind === 'daily') { enterObserve(); }
+  else startRandom();
+});
+$('rMove').addEventListener('click', () => {
+  sfx('click'); resScene.stop(); G.answers = {}; G.seed = null;
+  if (G.kind === 'addr') { show('locate'); place.focus(); } else { startRandom(); }
+});
+
+/* ============================================================
+   Entry points
+   ============================================================ */
+function startAddress() { G.kind = 'addr'; G.answers = {}; G.seed = null; place.value = G.place || ''; paintLoc(); say(locStatus, G.loc ? '還記得上次的位置。不對的話，重新定位。' : '輸入地名或地址，按「定位」。也可以直接貼上座標。', ''); show('locate'); sfx('start'); }
+function startRandom() {
+  const prev = G.scn; let pool = SCN.filter(s => s.id !== prev);
+  G.kind = 'rand'; G.scn = pool[Math.floor(Math.random() * pool.length)].id; G.answers = {}; G.seed = null; G.daily = null;
+  sfx('start'); enterObserve();
+}
+function startDaily() {
+  const k = todayKey(); G.kind = 'daily'; G.daily = k; G.scn = SCN[hashStr('texic' + k) % SCN.length].id; G.answers = {}; G.seed = hashStr(k) % 100000;
+  sfx('start'); enterObserve();
+}
+$('goAddr').addEventListener('click', startAddress);
+$('goRand').addEventListener('click', startRandom);
+$('goDaily').addEventListener('click', startDaily);
+$('goResume').addEventListener('click', () => {
+  sfx('start');
+  if (G.kind === 'addr' && G.loc) { place.value = G.place || ''; paintLoc(); enterObserve(); }
+  else if (G.scn) enterObserve();
+});
+$('btnRestart').addEventListener('click', () => {
+  sfx('click'); resScene.stop(); scn.stop(); clearTimeout(vTimer);
+  G.kind = null; G.loc = null; G.place = ''; G.answers = {}; G.scn = null; G.seed = null; G.daily = null; place.value = '';
+  frame.src = 'about:blank'; busy(false); say(locStatus, '輸入地名或地址，按「定位」。也可以直接貼上座標。', ''); paintLoc();
+  show('title'); updateStatLine(); startIntro();
+});
+
+/* ============================================================
+   Achievements UI
+   ============================================================ */
+const toasts = $('toasts');
+function toast(a) {
+  sfx('ach');
+  const t = el('div', 'toast'), c = document.createElement('canvas'); drawBadge(c, a.sym, a.col, false);
+  const b = el('div'); b.appendChild(el('span', 'arc', 'ACHIEVEMENT UNLOCKED')); b.appendChild(el('b', null, a.name)); b.appendChild(el('small', null, a.desc));
+  t.appendChild(c); t.appendChild(b); toasts.appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+function openAch() {
+  const box = $('badges'); box.textContent = '';
+  ACH.forEach(a => {
+    const got = !!STATS.ach[a.id], b = el('div', 'badge' + (got ? '' : ' lock'));
+    const c = document.createElement('canvas'); drawBadge(c, a.sym, a.col, !got); b.appendChild(c);
+    b.appendChild(el('b', null, got || !a.hidden ? a.name : '？？？'));
+    b.appendChild(el('small', null, got || !a.hidden ? a.desc : '隱藏成就，玩玩看就知道。'));
+    box.appendChild(b);
+  });
+  $('achStats').textContent = '已檢查 ' + STATS.checked + ' 個地點　成功上車 ' + STATS.success + ' 次　最高分 ' + (STATS.best || '-');
+  $('achOv').hidden = false; $('achClose').focus(); sfx('click');
+}
+$('btnAch').addEventListener('click', openAch);
+$('achClose').addEventListener('click', () => { $('achOv').hidden = true; $('btnAch').focus(); });
+$('achOv').addEventListener('click', e => { if (e.target === $('achOv')) { $('achOv').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('achOv').hidden) { $('achOv').hidden = true; $('btnAch').focus(); } });
+
+/* ============================================================
+   Ending banner + boot
+   ============================================================ */
+const endScene = Scene($('endCanvas'), $('endHost'));
+endScene.play({ kind:'stop', theme:'gold', flags:{ store:1, whiteline:1 }, loop:true, hold:900 });
+
+applyMode(); applySound(); updateStatLine();
+setMascot('happy');
+if (G.loc) { place.value = G.place || ''; }
+paintLoc();
+startIntro();
+if (G.stage !== 'title' && G.kind && (G.loc || G.scn) && Object.keys(G.answers).length) { G.stage = 'title'; updateStatLine(); }
+else { G.stage = 'title'; }
+show('title', false);
+
+/* test hook (read-only helpers for automated checks) */
+window.__texic = { evaluate, Q, SCN };
 })();
 </script>
-
 </body>
 </html>
